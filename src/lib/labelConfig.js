@@ -44,7 +44,8 @@ export const LABEL_CSS = `
 @page { size: 100mm 48mm; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: 'Inter', Arial, Helvetica, sans-serif; background: #fff; color: #000; }
-.page { width: 100mm; height: 48mm; position: relative; overflow: hidden; page-break-after: always; background: #fff; }
+.page { width: 100mm; height: 48mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; background: #fff; }
+.page:last-child { page-break-after: auto; break-after: auto; }
 .label {
   width: 48mm; height: 100mm;
   position: absolute; top: 50%; left: 50%;
@@ -109,7 +110,11 @@ export const LABEL_CSS_SCOPED = `
 
 function tf(offsets, k) {
   const o = offsets[k] || { dx: 0, dy: 0 };
-  return `transform:translate(${o.dx || 0}mm,${o.dy || 0}mm);`;
+  const dx = o.dx || 0;
+  const dy = o.dy || 0;
+  // Sem deslocamento: não aplica transform (mantém o layout original intacto)
+  if (dx === 0 && dy === 0) return '';
+  return `transform:translate(${dx}mm,${dy}mm);`;
 }
 
 // Monta o HTML de uma etiqueta (mesmo layout original, com deslocamentos aplicados)
@@ -141,16 +146,15 @@ export function renderLabelHtml(values, offsets, qrUrl, logoUrl) {
 export function printLabelHtml(html) {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  iframe.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px;top:0;';
+  document.body.appendChild(iframe);
   iframe.onload = () => {
     setTimeout(() => {
       try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) { /* ignore */ }
       setTimeout(() => { try { iframe.remove(); } catch (e) { /* ignore */ } }, 2000);
     }, 900);
   };
-  document.body.appendChild(iframe);
   try {
-    iframe.contentDocument.open();
     iframe.contentDocument.write(html);
     iframe.contentDocument.close();
   } catch (e) {
