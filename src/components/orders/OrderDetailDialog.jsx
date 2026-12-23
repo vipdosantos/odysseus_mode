@@ -18,7 +18,7 @@ import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
 import { calcSquareMeters, calcTotalSquareMeters, calcEpsPlates, calcTotalEpsPlates, fmtM2, fmtQty } from '@/lib/squareMeters';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 import { base44 } from '@/api/base44Client';
-import { getOffsets, getElementValues, renderLabelHtml, LABEL_CSS, printLabelHtml } from '@/lib/labelConfig';
+import { getOffsets, getElementValues, renderLabelHtml, printLabelHtml } from '@/lib/labelConfig';
 
 export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, canEdit, onStatusChange, onDelete, onArchive, columns }) {
   const [zoomQR, setZoomQR] = useState(null); // { url, label }
@@ -71,11 +71,7 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
       });
     }).join('');
 
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiquetas #${order.order_number}</title>
-    <style>${LABEL_CSS}</style></head>
-    <body>${labels}</body></html>`;
-
-    printLabelHtml(html);
+    printLabelHtml(labels);
   };
 
   const openLabelEditor = async () => {

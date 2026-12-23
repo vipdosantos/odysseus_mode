@@ -187,13 +187,12 @@ export function printLabelHtml(labelsHtml) {
 `;
   document.head.appendChild(style);
 
-  window.print();
-
   const cleanup = () => {
     try { root.remove(); } catch (e) { /* ignore */ }
     try { style.remove(); } catch (e) { /* ignore */ }
     window.removeEventListener('afterprint', cleanup);
   };
   window.addEventListener('afterprint', cleanup, { once: true });
-  setTimeout(cleanup, 5000);
+  window.print();
+  setTimeout(cleanup, 120000);
 }
