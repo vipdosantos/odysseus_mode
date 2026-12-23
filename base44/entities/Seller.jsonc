@@ -31,6 +31,15 @@
     "notes": {
       "type": "string",
       "description": "Observa\u00e7\u00f5es"
+    },
+    "logo_url": {
+      "type": "string",
+      "description": "Logo do vendedor usada na etiqueta (URL)"
+    },
+    "label_config": {
+      "type": "object",
+      "description": "Posi\u00e7\u00f5es dos elementos da etiqueta configuradas por vendedor",
+      "additionalProperties": true
     }
   },
   "required": [
