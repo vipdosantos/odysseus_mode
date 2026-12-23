@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Pencil, Printer, Calendar, Phone, Mail, User, ChevronRight, Trash2, Archive } from 'lucide-react';
+import { Pencil, Printer, Calendar, Phone, Mail, User, ChevronRight, Trash2, Archive, Tag } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { DEFAULT_STATUSES } from './KanbanColumn';
@@ -12,6 +12,8 @@ import QRZoomModal from './QRZoomModal';
 import DeliveryReceiptTab from './DeliveryReceiptTab';
 import OrderQuoteTab from './OrderQuoteTab';
 import OrdemProducaoPrint from './OrdemProducaoPrint';
+import LabelEditor from '@/components/labels/LabelEditor';
+import { toast } from 'sonner';
 import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
 import { calcSquareMeters, calcTotalSquareMeters, calcEpsPlates, calcTotalEpsPlates, fmtM2, fmtQty } from '@/lib/squareMeters';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
@@ -21,6 +23,8 @@ import { getOffsets, getElementValues, renderLabelHtml, LABEL_CSS, printLabelHtm
 export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, canEdit, onStatusChange, onDelete, onArchive, columns }) {
   const [zoomQR, setZoomQR] = useState(null); // { url, label }
   const [showOrdemProducao, setShowOrdemProducao] = useState(false);
+  const [labelOpen, setLabelOpen] = useState(false);
+  const [labelSeller, setLabelSeller] = useState(null);
   if (!order) return null;
   const cols = (columns && columns.length > 0) ? columns : DEFAULT_STATUSES;
   const STATUS_MAP = Object.fromEntries(cols.map(c => [c.key, c]));
@@ -30,8 +34,7 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
   const nextStatus = cols[currentIdx + 1];
   const prevStatus = cols[currentIdx - 1];
 
-  const handlePrintLabels = async () => {
-    // Busca o vendedor para usar logo e layout personalizados da etiqueta
+  const resolveSeller = async () => {
     let sellerRecord = null;
     if (order.seller_id) {
       try { sellerRecord = await base44.entities.Seller.get(order.seller_id); } catch (e) { sellerRecord = null; }
@@ -39,6 +42,11 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
     if (!sellerRecord && order.seller_name) {
       try { const arr = await base44.entities.Seller.filter({ name: order.seller_name }); sellerRecord = arr[0] || null; } catch (e) { sellerRecord = null; }
     }
+    return sellerRecord;
+  };
+
+  const handlePrintLabels = async () => {
+    const sellerRecord = await resolveSeller();
     const offsets = getOffsets(sellerRecord);
     let logoUrl = LOGO_URL;
     if (sellerRecord && sellerRecord.logo_uri) {
@@ -70,13 +78,23 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
     printLabelHtml(html);
   };
 
+  const openLabelEditor = async () => {
+    const sellerRecord = await resolveSeller();
+    if (!sellerRecord) {
+      toast.error('Vendedor não encontrado para este pedido. Cadastre o vendedor em Cadastros.');
+      return;
+    }
+    setLabelSeller(sellerRecord);
+    setLabelOpen(true);
+  };
+
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="sm:max-w-3xl max-h-[90vh] overflow-y-auto"
-        onInteractOutside={(e) => { if (showOrdemProducao) e.preventDefault(); }}
-        onEscapeKeyDown={(e) => { if (showOrdemProducao) e.preventDefault(); }}
+        onInteractOutside={(e) => { if (showOrdemProducao || labelOpen) e.preventDefault(); }}
+        onEscapeKeyDown={(e) => { if (showOrdemProducao || labelOpen) e.preventDefault(); }}
       >
         <DialogHeader>
           <div className="flex items-center justify-between">
@@ -255,6 +273,9 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
                 <Button onClick={handlePrintLabels} variant="outline" className="flex-1 min-w-[140px]">
                   <Printer className="w-4 h-4 mr-2" /> Imprimir Etiquetas
                 </Button>
+                <Button onClick={openLabelEditor} variant="outline" className="flex-1 min-w-[140px]">
+                  <Tag className="w-4 h-4 mr-2" /> Editar Etiqueta
+                </Button>
                 <Button onClick={() => setShowOrdemProducao(true)} variant="outline" className="flex-1 min-w-[140px]">
                   <Printer className="w-4 h-4 mr-2" /> Ordem de Produção
                 </Button>
@@ -388,6 +409,9 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
     {showOrdemProducao && (
       <OrdemProducaoPrint order={order} onClose={() => setShowOrdemProducao(false)} />
     )}
+
+    {/* Editor de Etiqueta do vendedor deste pedido */}
+    <LabelEditor seller={labelSeller} open={labelOpen} onOpenChange={setLabelOpen} />
   </>
   );
 }

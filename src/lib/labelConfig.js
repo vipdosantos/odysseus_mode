@@ -104,6 +104,7 @@ export const LABEL_CSS_SCOPED = `
 .lblpv .size { font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; }
 .lblpv .client { font-size: 4mm; font-weight: 600; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
 .lblpv .qty-vigota { font-size: 4mm; font-weight: 700; text-align: center; }
+.lblpv [style*="cursor: move"]:hover { outline: 1px dashed #f59e0b; outline-offset: 2px; }
 `;
 
 function tf(offsets, k) {
