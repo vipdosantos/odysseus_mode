@@ -19,10 +19,6 @@ export function getOffsets(seller) {
   return merged;
 }
 
-export function getSellerLogo(seller) {
-  return (seller && seller.logo_uri) || LOGO_URL;
-}
-
 // Valores exibidos em cada elemento da etiqueta
 export function getElementValues(order, item, idx, i, qty) {
   const enchLabel = order.tipo_enchimento && order.tipo_enchimento !== 'Nenhum' ? ` - ${order.tipo_enchimento}` : '';
@@ -77,6 +73,39 @@ body { font-family: 'Inter', Arial, Helvetica, sans-serif; background: #fff; col
 .qty-vigota { font-size: 4mm; font-weight: 700; text-align: center; }
 `;
 
+// Versão escopada da mesma CSS, para o preview dentro do app (não vaza estilos)
+export const LABEL_CSS_SCOPED = `
+.lblpv * { box-sizing: border-box; }
+.lblpv .page { width: 100mm; height: 48mm; position: relative; overflow: hidden; background: #fff; }
+.lblpv .label {
+  width: 48mm; height: 100mm;
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+  overflow: hidden; background: #fff;
+  display: flex; flex-direction: column;
+  align-items: center;
+  padding: 3mm 2mm;
+  color: #000;
+}
+.lblpv .top-section { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%; transform: rotate(180deg); margin-bottom: 2mm; }
+.lblpv .logo-section { width: 100%; display: flex; justify-content: center; margin-bottom: 1mm; }
+.lblpv .brand-logo { height: 6mm; width: auto; }
+.lblpv .seller-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm; margin-bottom: 1mm; }
+.lblpv .seller-name { font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; }
+.lblpv .seller-phone { font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; }
+.lblpv .qr-row { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; }
+.lblpv .local-mont { font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; }
+.lblpv .qr { width: 18mm; height: 18mm; display: block; }
+.lblpv .spacer { flex: 1; }
+.lblpv .footer { flex: 0 0 auto; width: 100%; }
+.lblpv .spec-title { width: 100%; font-size: 5mm; font-weight: 800; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
+.lblpv .adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 1mm; word-break: break-word; line-height: 1.1; }
+.lblpv .size { font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; }
+.lblpv .client { font-size: 4mm; font-weight: 600; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
+.lblpv .qty-vigota { font-size: 4mm; font-weight: 700; text-align: center; }
+`;
+
 function tf(offsets, k) {
   const o = offsets[k] || { dx: 0, dy: 0 };
   return `transform:translate(${o.dx || 0}mm,${o.dy || 0}mm);`;
@@ -105,4 +134,25 @@ export function renderLabelHtml(values, offsets, qrUrl, logoUrl) {
       <div class="qty-vigota" data-key="qty" style="${tf(offsets, 'qty')}">${values.qty}</div>
     </div>
   </div></div>`;
+}
+
+// Imprime um HTML de etiquetas usando um iframe isolado (com fallback para srcdoc)
+export function printLabelHtml(html) {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  iframe.onload = () => {
+    setTimeout(() => {
+      try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) { /* ignore */ }
+      setTimeout(() => { try { iframe.remove(); } catch (e) { /* ignore */ } }, 2000);
+    }, 900);
+  };
+  document.body.appendChild(iframe);
+  try {
+    iframe.contentDocument.open();
+    iframe.contentDocument.write(html);
+    iframe.contentDocument.close();
+  } catch (e) {
+    iframe.srcdoc = html;
+  }
 }

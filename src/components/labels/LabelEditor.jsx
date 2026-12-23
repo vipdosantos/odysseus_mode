@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Upload, Loader2, Check } from 'lucide-react';
-import { LABEL_CSS, DEFAULT_OFFSETS, getOffsets, getElementValues, renderLabelHtml } from '@/lib/labelConfig';
+import { LABEL_CSS_SCOPED, HEADER_KEYS, getOffsets, getElementValues } from '@/lib/labelConfig';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 
 const SAMPLE_ORDER = {
@@ -13,71 +13,22 @@ const SAMPLE_ORDER = {
   tipo_enchimento: 'EPS',
 };
 const SAMPLE_ITEM = { size: '3,00', truss_type: 'H8', local_montagem: '', adicionais: [] };
-
-// Script injetado no preview: arrasta cada elemento e envia o deslocamento ao app.
-// Converte o movimento da tela para o espaço local do elemento (considerando a rotação da etiqueta).
-const DRAG_SCRIPT = `
-(function(){
-  var PX = 96/25.4;
-  var HEADER = {logo:1,sellerName:1,sellerPhone:1,qr:1,local:1};
-  var drag = null;
-  function parse(el){
-    var m = (el.getAttribute('style')||'').match(/translate\\(([-0-9.]+)mm,\\s*([-0-9.]+)mm\\)/);
-    return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0,0];
-  }
-  function move(e){
-    if(!drag) return;
-    var sdx = e.clientX - drag.sx, sdy = e.clientY - drag.sy;
-    var lpx, lpy;
-    if(drag.header){ lpx = -sdy; lpy = sdx; } else { lpx = sdy; lpy = -sdx; }
-    var dx = drag.dx0 + lpx/PX, dy = drag.dy0 + lpy/PX;
-    drag.el.style.transform = 'translate('+dx.toFixed(2)+'mm,'+dy.toFixed(2)+'mm)';
-    parent.postMessage({type:'label-offset', key: drag.key, dx: dx, dy: dy}, '*');
-  }
-  function up(){
-    drag = null;
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-  }
-  document.querySelectorAll('[data-key]').forEach(function(el){
-    el.style.cursor = 'move';
-    el.addEventListener('pointerdown', function(e){
-      e.preventDefault();
-      var p = parse(el);
-      drag = { el: el, key: el.getAttribute('data-key'), sx: e.clientX, sy: e.clientY, dx0: p[0], dy0: p[1], header: !!HEADER[el.getAttribute('data-key')] };
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-    });
-  });
-})();
-`;
+const PX_PER_MM = 96 / 25.4;
 
 export default function LabelEditor({ seller, open, onOpenChange }) {
+  const [offsets, setOffsets] = useState(getOffsets(null));
   const [logoPreview, setLogoPreview] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [doc, setDoc] = useState('');
-  const offsetsRef = useRef({});
+  const offsetsRef = useRef(getOffsets(null));
   const logoUriRef = useRef('');
   const sellerRef = useRef(null);
+  const dragRef = useRef(null);
   const saveTimer = useRef(null);
+  const skipFirstSave = useRef(true);
 
   useEffect(() => { sellerRef.current = seller; }, [seller]);
-
-  const buildDoc = useCallback((offsets, logo) => {
-    const values = getElementValues(SAMPLE_ORDER, SAMPLE_ITEM, 0, 0, 1);
-    const inner = renderLabelHtml(
-      values,
-      offsets,
-      'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=preview',
-      logo || LOGO_URL
-    );
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${LABEL_CSS}
-      html,body{margin:0;height:100%;}
-      body{display:flex;align-items:center;justify-content:center;background:#f3f4f6;}
-    </style></head><body>${inner}<script>${DRAG_SCRIPT}</script></body></html>`;
-  }, []);
 
   const doSave = useCallback(() => {
     const s = sellerRef.current;
@@ -95,29 +46,52 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
   useEffect(() => {
     if (open && seller) {
       const offs = getOffsets(seller);
+      setOffsets(offs);
       offsetsRef.current = offs;
       logoUriRef.current = seller.logo_uri || '';
       setLogoPreview('');
       if (seller.logo_uri) {
         base44.integrations.Core.CreateFileSignedUrl({ file_uri: seller.logo_uri })
-          .then(({ signed_url }) => { setLogoPreview(signed_url); setDoc(buildDoc(offs, signed_url)); })
-          .catch(() => setDoc(buildDoc(offs, LOGO_URL)));
-      } else {
-        setDoc(buildDoc(offs, LOGO_URL));
+          .then(({ signed_url }) => setLogoPreview(signed_url))
+          .catch(() => setLogoPreview(''));
       }
+      skipFirstSave.current = true;
     }
-  }, [open, seller, buildDoc]);
+  }, [open, seller]);
+
+  useEffect(() => { offsetsRef.current = offsets; }, [offsets]);
 
   useEffect(() => {
-    const onMsg = (e) => {
-      const d = e.data;
-      if (!d || d.type !== 'label-offset') return;
-      offsetsRef.current = { ...offsetsRef.current, [d.key]: { dx: d.dx, dy: d.dy } };
-      doSave();
-    };
-    window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
-  }, [doSave]);
+    if (!open) return;
+    if (skipFirstSave.current) { skipFirstSave.current = false; return; }
+    doSave();
+  }, [offsets, open, doSave]);
+
+  const move = useCallback((e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const sdx = e.clientX - d.sx;
+    const sdy = e.clientY - d.sy;
+    let lpx, lpy;
+    if (d.header) { lpx = -sdy; lpy = sdx; } else { lpx = sdy; lpy = -sdx; }
+    const dx = d.dx0 + lpx / PX_PER_MM;
+    const dy = d.dy0 + lpy / PX_PER_MM;
+    setOffsets((prev) => ({ ...prev, [d.key]: { dx, dy } }));
+  }, []);
+
+  const up = useCallback(() => {
+    dragRef.current = null;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+  }, [move]);
+
+  const start = (e, key) => {
+    e.preventDefault();
+    const cur = offsets[key] || { dx: 0, dy: 0 };
+    dragRef.current = { key, header: HEADER_KEYS.includes(key), sx: e.clientX, sy: e.clientY, dx0: cur.dx, dy0: cur.dy };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
 
   const handleLogo = async (e) => {
     const file = e.target.files?.[0];
@@ -127,18 +101,20 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
     const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri });
     logoUriRef.current = file_uri;
     setLogoPreview(signed_url);
-    setDoc(buildDoc(offsetsRef.current, signed_url));
     setUploading(false);
     doSave();
   };
 
-  const resetDefault = () => {
-    offsetsRef.current = JSON.parse(JSON.stringify(DEFAULT_OFFSETS));
-    setDoc(buildDoc(offsetsRef.current, logoPreview || LOGO_URL));
-    doSave();
-  };
-
   if (!seller) return null;
+
+  const values = getElementValues(SAMPLE_ORDER, SAMPLE_ITEM, 0, 0, 1);
+  const st = (k) => ({
+    transform: `translate(${offsets[k]?.dx || 0}mm,${offsets[k]?.dy || 0}mm)`,
+    cursor: 'move',
+    touchAction: 'none',
+  });
+  const logo = logoPreview || LOGO_URL;
+  const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=preview';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -146,6 +122,7 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
         <DialogHeader>
           <DialogTitle>Editor de Etiqueta — {seller.name}</DialogTitle>
         </DialogHeader>
+        <style>{LABEL_CSS_SCOPED}</style>
         <div className="space-y-4">
           <div className="flex items-center gap-3 flex-wrap">
             <label className="inline-flex items-center gap-2 px-3 py-2 border rounded-md cursor-pointer text-sm hover:bg-muted">
@@ -171,16 +148,38 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
             Arraste cada elemento para ajustar a posição. O layout padrão é o mesmo da etiqueta atual.
           </p>
 
-          <div className="rounded-lg overflow-hidden border bg-muted/30">
-            <iframe
-              title="Pré-visualização da etiqueta"
-              srcDoc={doc}
-              style={{ width: '100%', height: 220, border: 0, display: 'block' }}
-            />
+          <div className="rounded-lg border bg-muted/30 p-2 overflow-hidden flex justify-center">
+            <div className="lblpv">
+              <div className="page">
+                <div className="label">
+                  <div className="top-section">
+                    <div className="logo-section" style={st('logo')} onPointerDown={(e) => start(e, 'logo')}>
+                      <img src={logo} className="brand-logo" draggable={false} alt="" />
+                    </div>
+                    <div className="seller-info">
+                      <div className="seller-name" style={st('sellerName')} onPointerDown={(e) => start(e, 'sellerName')}>{values.sellerName}</div>
+                      <div className="seller-phone" style={st('sellerPhone')} onPointerDown={(e) => start(e, 'sellerPhone')}>{values.sellerPhone}</div>
+                    </div>
+                    <div className="qr-row">
+                      <span className="local-mont" style={st('local')} onPointerDown={(e) => start(e, 'local')}>{values.local}</span>
+                      <img src={qr} className="qr" style={st('qr')} onPointerDown={(e) => start(e, 'qr')} draggable={false} alt="" />
+                    </div>
+                  </div>
+                  <div className="spacer" />
+                  <div className="footer">
+                    <div className="spec-title" style={st('spec')} onPointerDown={(e) => start(e, 'spec')}>{values.spec}</div>
+                    <div className="adicionais" style={st('adicionais')} onPointerDown={(e) => start(e, 'adicionais')}>{values.adicionais}</div>
+                    <div className="size" style={st('size')} onPointerDown={(e) => start(e, 'size')}>{values.size}</div>
+                    <div className="client" style={st('client')} onPointerDown={(e) => start(e, 'client')}>{values.client}</div>
+                    <div className="qty-vigota" style={st('qty')} onPointerDown={(e) => start(e, 'qty')}>{values.qty}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-between">
-            <Button variant="outline" size="sm" onClick={resetDefault}>
+            <Button variant="outline" size="sm" onClick={() => setOffsets(getOffsets(null))}>
               Restaurar padrão
             </Button>
             <Button size="sm" onClick={() => onOpenChange(false)}>

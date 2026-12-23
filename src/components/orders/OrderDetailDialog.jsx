@@ -16,7 +16,7 @@ import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
 import { calcSquareMeters, calcTotalSquareMeters, calcEpsPlates, calcTotalEpsPlates, fmtM2, fmtQty } from '@/lib/squareMeters';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 import { base44 } from '@/api/base44Client';
-import { getOffsets, getElementValues, renderLabelHtml, LABEL_CSS } from '@/lib/labelConfig';
+import { getOffsets, getElementValues, renderLabelHtml, LABEL_CSS, printLabelHtml } from '@/lib/labelConfig';
 
 export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, canEdit, onStatusChange, onDelete, onArchive, columns }) {
   const [zoomQR, setZoomQR] = useState(null); // { url, label }
@@ -67,18 +67,7 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
     <style>${LABEL_CSS}</style></head>
     <body>${labels}</body></html>`;
 
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px;top:0;';
-    document.body.appendChild(iframe);
-    iframe.onload = () => {
-      setTimeout(() => {
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
-        setTimeout(() => document.body.removeChild(iframe), 1000);
-      }, 800);
-    };
-    iframe.contentDocument.write(html);
-    iframe.contentDocument.close();
+    printLabelHtml(html);
   };
 
   return (
