@@ -18,7 +18,8 @@ import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
 import { calcSquareMeters, calcTotalSquareMeters, calcEpsPlates, calcTotalEpsPlates, fmtM2, fmtQty } from '@/lib/squareMeters';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 import { base44 } from '@/api/base44Client';
-import { getOffsets, getElementValues, renderLabelHtml, printLabelHtml } from '@/lib/labelConfig';
+import { getOffsets, printLabelHtml } from '@/lib/labelConfig';
+import { buildOrderLabelHtml } from '@/lib/orderLabelHtml';
 
 export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, canEdit, onStatusChange, onDelete, onArchive, columns }) {
   const [zoomQR, setZoomQR] = useState(null); // { url, label }
@@ -70,15 +71,7 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
         const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: sellerRecord.logo_uri });
         logoUrl = signed_url;
       }
-      const labels = (order.items || []).flatMap((item, idx) => {
-        const qty = Math.max(0, Math.floor(Number(item.quantity) || 0));
-        return Array.from({ length: qty }, (_, i) => {
-          const unitId = `${order.order_number}-I${idx}-${item.size}-UN${i + 1}`;
-          const qrData = JSON.stringify({ pedido: order.order_number, item_idx: idx, tamanho: item.size, unidade: i + 1, total: qty, id: unitId });
-          const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&color=000000&bgcolor=ffffff&margin=0&data=${encodeURIComponent(qrData)}`;
-          return renderLabelHtml(getElementValues(order, item, idx, i, qty), offsets, qrUrl, logoUrl);
-        });
-      }).join('');
+      const labels = await buildOrderLabelHtml(order, offsets, logoUrl);
       await printLabelHtml(labels, printWindow);
     } catch (error) {
       printWindow.close();

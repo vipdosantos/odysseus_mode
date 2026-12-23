@@ -4,12 +4,19 @@ const PX_PER_MM = 96 / 25.4;
 const DPI = 300;
 const TEXT_HEIGHTS = { sellerName: 8, sellerPhone: 5, local: 18, spec: 12, adicionais: 10, size: 16, client: 10, qty: 5 };
 
-function loadImage(src) {
+function loadImage(src, name) {
   return new Promise((resolve, reject) => {
     const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Não foi possível carregar o logo ou um QR Code. Aguarde e tente imprimir novamente.'));
+    const finish = (error) => {
+      clearTimeout(timer);
+      image.onload = null;
+      image.onerror = null;
+      if (error) reject(error); else resolve(image);
+    };
+    const timer = setTimeout(() => finish(new Error(`O carregamento do ${name} demorou demais. Tente novamente.`)), 20000);
+    if (/^https?:/i.test(src)) image.crossOrigin = 'anonymous';
+    image.onload = () => finish();
+    image.onerror = () => finish(new Error(`Não foi possível carregar o ${name} da etiqueta.`));
     image.src = src;
   });
 }
@@ -148,9 +155,9 @@ export async function printLabelsPdf(labelsHtml, scopedCss, printWindow) {
     if (!labels.length) throw new Error('Este pedido não possui unidades para imprimir.');
     // Resolve layout first so fonts used inside the isolated label are requested.
     labels[0].getBoundingClientRect();
-    const sources = [...new Set([...root.querySelectorAll('img')].map((image) => image.src))];
+    const sources = new Map([...root.querySelectorAll('img')].map((image) => [image.src, image.dataset.key === 'qr' ? 'QR Code' : 'logo do vendedor']));
     const [loadedImages] = await Promise.all([
-      Promise.all(sources.map(async (src) => [src, await loadImage(src)])),
+      Promise.all([...sources].map(async ([src, name]) => [src, await loadImage(src, name)])),
       document.fonts.ready,
     ]);
     const images = new Map(loadedImages);
