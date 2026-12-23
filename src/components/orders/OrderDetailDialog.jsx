@@ -16,7 +16,7 @@ import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
 import { calcSquareMeters, calcTotalSquareMeters, calcEpsPlates, calcTotalEpsPlates, fmtM2, fmtQty } from '@/lib/squareMeters';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 import { base44 } from '@/api/base44Client';
-import { getLabelConfig, getElementValues, LABEL_ELEMENT_MAP } from '@/lib/labelConfig';
+import { getOffsets, getElementValues, renderLabelHtml, LABEL_CSS } from '@/lib/labelConfig';
 
 export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, canEdit, onStatusChange, onDelete, onArchive, columns }) {
   const [zoomQR, setZoomQR] = useState(null); // { url, label }
@@ -39,13 +39,7 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
     if (!sellerRecord && order.seller_name) {
       try { const arr = await base44.entities.Seller.filter({ name: order.seller_name }); sellerRecord = arr[0] || null; } catch (e) { sellerRecord = null; }
     }
-    const cfg = getLabelConfig(sellerRecord);
-    const posStyle = (k) => `left:${cfg[k].x}%;top:${cfg[k].y}%;width:${LABEL_ELEMENT_MAP[k].w}%;`;
-    const txtEl = (k, val, extra = '') => {
-      const m = LABEL_ELEMENT_MAP[k];
-      const border = m.border ? 'border-bottom:0.3mm solid #000;padding-bottom:0.5mm;' : '';
-      return `<div class="el" style="${posStyle(k)}font-size:${m.fontSize}mm;font-weight:${m.weight || 600};text-align:${m.align || 'center'};line-height:1.05;${border}${extra}">${val ?? ''}</div>`;
-    };
+    const offsets = getOffsets(sellerRecord);
     let logoUrl = LOGO_URL;
     if (sellerRecord && sellerRecord.logo_uri) {
       try { const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: sellerRecord.logo_uri }); logoUrl = signed_url; } catch (e) { logoUrl = LOGO_URL; }
@@ -65,32 +59,12 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
         });
         const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&color=000000&bgcolor=ffffff&margin=0&data=${encodeURIComponent(qrData)}`;
         const values = getElementValues(order, item, idx, i, qty);
-        return `
-        <div class="page"><div class="label">
-          <img class="el" src="${logoUrl}" style="${posStyle('logo')}height:auto;" />
-          <img class="el" src="${qrUrl}" style="${posStyle('qr')}height:auto;" />
-          ${txtEl('local', values.local, 'line-height:1;')}
-          ${txtEl('sellerName', values.sellerName, 'text-align:left;')}
-          ${txtEl('sellerPhone', values.sellerPhone, 'text-align:left;')}
-          ${txtEl('spec', values.spec)}
-          ${txtEl('adicionais', values.adicionais)}
-          ${txtEl('size', values.size, 'line-height:1;')}
-          ${txtEl('client', values.client)}
-          ${txtEl('qty', values.qty)}
-        </div></div>`;
+        return renderLabelHtml(values, offsets, qrUrl, logoUrl);
       });
     }).join('');
 
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiquetas #${order.order_number}</title>
-    <style>
-      @page { size: 100mm 48mm; margin: 0; }
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { font-family: 'Inter', Arial, Helvetica, sans-serif; background: #fff; color: #000; }
-      .page { width: 100mm; height: 48mm; position: relative; overflow: hidden; page-break-after: always; }
-      .label { position: absolute; inset: 0; }
-      .el { position: absolute; }
-      @media print { body { margin: 0; } }
-    </style></head>
+    <style>${LABEL_CSS}</style></head>
     <body>${labels}</body></html>`;
 
     const iframe = document.createElement('iframe');

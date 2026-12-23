@@ -1,46 +1,20 @@
 import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 
-// Etiqueta em paisagem: 100mm de largura x 48mm de altura
-export const LABEL_W_MM = 100;
-export const LABEL_H_MM = 48;
+// Chaves dos elementos editáveis da etiqueta
+export const LABEL_KEYS = ['logo', 'sellerName', 'sellerPhone', 'qr', 'local', 'spec', 'adicionais', 'size', 'client', 'qty'];
+// Elementos do cabeçalho (dentro do .top-section, que é girado 180°)
+export const HEADER_KEYS = ['logo', 'sellerName', 'sellerPhone', 'qr', 'local'];
 
-// Metadados de cada elemento (tamanho/estilo fixos; só a posição é configurável)
-export const LABEL_ELEMENTS = [
-  { key: 'logo', label: 'Logo do vendedor', w: 26, image: true },
-  { key: 'qr', label: 'QR Code', w: 16, image: true },
-  { key: 'local', label: 'Local (L#)', w: 16, fontSize: 9, align: 'center', weight: 800 },
-  { key: 'sellerName', label: 'Nome do vendedor', w: 40, fontSize: 3.4, align: 'left', weight: 700 },
-  { key: 'sellerPhone', label: 'Telefone', w: 40, fontSize: 3, align: 'left', weight: 600 },
-  { key: 'spec', label: 'Especificação', w: 44, fontSize: 4.5, align: 'center', weight: 800, border: true },
-  { key: 'adicionais', label: 'Adicionais', w: 44, fontSize: 2.8, align: 'center', weight: 600 },
-  { key: 'size', label: 'Tamanho', w: 44, fontSize: 11, align: 'center', weight: 800 },
-  { key: 'client', label: 'Cliente', w: 44, fontSize: 3.6, align: 'center', weight: 600, border: true },
-  { key: 'qty', label: 'QTDE VIGOTA', w: 44, fontSize: 3.6, align: 'center', weight: 700 },
-];
+// Deslocamentos padrão (0 = layout original intacto)
+export const DEFAULT_OFFSETS = Object.fromEntries(LABEL_KEYS.map((k) => [k, { dx: 0, dy: 0 }]));
 
-// Posições padrão em % (x = largura, y = altura)
-export const DEFAULT_LABEL_CONFIG = {
-  logo: { x: 3, y: 5 },
-  qr: { x: 4, y: 36 },
-  local: { x: 22, y: 38 },
-  sellerName: { x: 3, y: 72 },
-  sellerPhone: { x: 3, y: 84 },
-  spec: { x: 52, y: 5 },
-  adicionais: { x: 52, y: 20 },
-  size: { x: 52, y: 30 },
-  client: { x: 52, y: 62 },
-  qty: { x: 52, y: 78 },
-};
-
-export const LABEL_ELEMENT_MAP = Object.fromEntries(LABEL_ELEMENTS.map((e) => [e.key, e]));
-
-// Junta a config salva do vendedor com os padrões
-export function getLabelConfig(seller) {
+// Junta os deslocamentos salvos do vendedor com os padrões
+export function getOffsets(seller) {
   const saved = (seller && seller.label_config) || {};
   const merged = {};
-  LABEL_ELEMENTS.forEach((el) => {
-    merged[el.key] = { ...(DEFAULT_LABEL_CONFIG[el.key] || { x: 0, y: 0 }), ...(saved[el.key] || {}) };
+  LABEL_KEYS.forEach((k) => {
+    merged[k] = { dx: 0, dy: 0, ...(saved[k] || {}) };
   });
   return merged;
 }
@@ -67,4 +41,68 @@ export function getElementValues(order, item, idx, i, qty) {
     client: order.client_name || '',
     qty: `QTDE VIGOTA: ${i + 1}/${qty}`,
   };
+}
+
+// CSS original da etiqueta (100mm x 48mm, etiqueta girada 90°)
+export const LABEL_CSS = `
+@page { size: 100mm 48mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', Arial, Helvetica, sans-serif; background: #fff; color: #000; }
+.page { width: 100mm; height: 48mm; position: relative; overflow: hidden; page-break-after: always; background: #fff; }
+.label {
+  width: 48mm; height: 100mm;
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+  overflow: hidden; background: #fff;
+  display: flex; flex-direction: column;
+  align-items: center;
+  padding: 3mm 2mm;
+}
+.top-section { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%; transform: rotate(180deg); margin-bottom: 2mm; }
+.logo-section { width: 100%; display: flex; justify-content: center; margin-bottom: 1mm; }
+.brand-logo { height: 6mm; width: auto; }
+.seller-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm; margin-bottom: 1mm; }
+.seller-name { font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; }
+.seller-phone { font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; }
+.qr-row { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; }
+.local-mont { font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; }
+.qr { width: 18mm; height: 18mm; display: block; }
+.spacer { flex: 1; }
+.footer { flex: 0 0 auto; width: 100%; }
+.spec-title { width: 100%; font-size: 5mm; font-weight: 800; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
+.adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 1mm; word-break: break-word; line-height: 1.1; }
+.size { font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; }
+.client { font-size: 4mm; font-weight: 600; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
+.qty-vigota { font-size: 4mm; font-weight: 700; text-align: center; }
+`;
+
+function tf(offsets, k) {
+  const o = offsets[k] || { dx: 0, dy: 0 };
+  return `transform:translate(${o.dx || 0}mm,${o.dy || 0}mm);`;
+}
+
+// Monta o HTML de uma etiqueta (mesmo layout original, com deslocamentos aplicados)
+export function renderLabelHtml(values, offsets, qrUrl, logoUrl) {
+  return `<div class="page"><div class="label">
+    <div class="top-section">
+      <div class="logo-section" data-key="logo" style="${tf(offsets, 'logo')}"><img src="${logoUrl}" class="brand-logo" /></div>
+      <div class="seller-info">
+        <div class="seller-name" data-key="sellerName" style="${tf(offsets, 'sellerName')}">${values.sellerName}</div>
+        <div class="seller-phone" data-key="sellerPhone" style="${tf(offsets, 'sellerPhone')}">${values.sellerPhone}</div>
+      </div>
+      <div class="qr-row">
+        <span class="local-mont" data-key="local" style="${tf(offsets, 'local')}">${values.local}</span>
+        <img src="${qrUrl}" class="qr" data-key="qr" style="${tf(offsets, 'qr')}" />
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="footer">
+      <div class="spec-title" data-key="spec" style="${tf(offsets, 'spec')}">${values.spec}</div>
+      <div class="adicionais" data-key="adicionais" style="${tf(offsets, 'adicionais')}">${values.adicionais}</div>
+      <div class="size" data-key="size" style="${tf(offsets, 'size')}">${values.size}</div>
+      <div class="client" data-key="client" style="${tf(offsets, 'client')}">${values.client}</div>
+      <div class="qty-vigota" data-key="qty" style="${tf(offsets, 'qty')}">${values.qty}</div>
+    </div>
+  </div></div>`;
 }

@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Upload, Loader2, Check } from 'lucide-react';
-import { LABEL_ELEMENTS, DEFAULT_LABEL_CONFIG, getLabelConfig, getElementValues } from '@/lib/labelConfig';
+import { LABEL_CSS, DEFAULT_OFFSETS, getOffsets, getElementValues, renderLabelHtml } from '@/lib/labelConfig';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 
 const SAMPLE_ORDER = {
@@ -14,80 +14,110 @@ const SAMPLE_ORDER = {
 };
 const SAMPLE_ITEM = { size: '3,00', truss_type: 'H8', local_montagem: '', adicionais: [] };
 
+// Script injetado no preview: arrasta cada elemento e envia o deslocamento ao app.
+// Converte o movimento da tela para o espaço local do elemento (considerando a rotação da etiqueta).
+const DRAG_SCRIPT = `
+(function(){
+  var PX = 96/25.4;
+  var HEADER = {logo:1,sellerName:1,sellerPhone:1,qr:1,local:1};
+  var drag = null;
+  function parse(el){
+    var m = (el.getAttribute('style')||'').match(/translate\\(([-0-9.]+)mm,\\s*([-0-9.]+)mm\\)/);
+    return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0,0];
+  }
+  function move(e){
+    if(!drag) return;
+    var sdx = e.clientX - drag.sx, sdy = e.clientY - drag.sy;
+    var lpx, lpy;
+    if(drag.header){ lpx = -sdy; lpy = sdx; } else { lpx = sdy; lpy = -sdx; }
+    var dx = drag.dx0 + lpx/PX, dy = drag.dy0 + lpy/PX;
+    drag.el.style.transform = 'translate('+dx.toFixed(2)+'mm,'+dy.toFixed(2)+'mm)';
+    parent.postMessage({type:'label-offset', key: drag.key, dx: dx, dy: dy}, '*');
+  }
+  function up(){
+    drag = null;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+  }
+  document.querySelectorAll('[data-key]').forEach(function(el){
+    el.style.cursor = 'move';
+    el.addEventListener('pointerdown', function(e){
+      e.preventDefault();
+      var p = parse(el);
+      drag = { el: el, key: el.getAttribute('data-key'), sx: e.clientX, sy: e.clientY, dx0: p[0], dy0: p[1], header: !!HEADER[el.getAttribute('data-key')] };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+  });
+})();
+`;
+
 export default function LabelEditor({ seller, open, onOpenChange }) {
-  const [config, setConfig] = useState(DEFAULT_LABEL_CONFIG);
-  const [logoUri, setLogoUri] = useState('');
   const [logoPreview, setLogoPreview] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [cw, setCw] = useState(600);
-  const canvasRef = useRef(null);
-  const dragRef = useRef(null);
-  const skipFirstSave = useRef(true);
+  const [doc, setDoc] = useState('');
+  const offsetsRef = useRef({});
+  const logoUriRef = useRef('');
+  const sellerRef = useRef(null);
+  const saveTimer = useRef(null);
 
-  useEffect(() => {
-    if (open && seller) {
-      setConfig(getLabelConfig(seller));
-      setLogoUri(seller.logo_uri || '');
-      setLogoPreview('');
-      if (seller.logo_uri) {
-        base44.integrations.Core.CreateFileSignedUrl({ file_uri: seller.logo_uri })
-          .then(({ signed_url }) => setLogoPreview(signed_url))
-          .catch(() => setLogoPreview(''));
-      }
-      skipFirstSave.current = true;
-    }
-  }, [open, seller]);
+  useEffect(() => { sellerRef.current = seller; }, [seller]);
 
-  useEffect(() => {
-    const el = canvasRef.current;
-    if (!el || !open) return;
-    const ro = new ResizeObserver(() => setCw(el.clientWidth));
-    ro.observe(el);
-    setCw(el.clientWidth);
-    return () => ro.disconnect();
-  }, [open]);
+  const buildDoc = useCallback((offsets, logo) => {
+    const values = getElementValues(SAMPLE_ORDER, SAMPLE_ITEM, 0, 0, 1);
+    const inner = renderLabelHtml(
+      values,
+      offsets,
+      'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=preview',
+      logo || LOGO_URL
+    );
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${LABEL_CSS}
+      html,body{margin:0;height:100%;}
+      body{display:flex;align-items:center;justify-content:center;background:#f3f4f6;}
+    </style></head><body>${inner}<script>${DRAG_SCRIPT}</script></body></html>`;
+  }, []);
 
-  useEffect(() => {
-    if (!open || !seller) return;
-    if (skipFirstSave.current) {
-      skipFirstSave.current = false;
-      return;
-    }
+  const doSave = useCallback(() => {
+    const s = sellerRef.current;
+    if (!s) return;
     setSaving(true);
-    const t = setTimeout(async () => {
-      await base44.entities.Seller.update(seller.id, { label_config: config, logo_uri: logoUri });
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      await base44.entities.Seller.update(s.id, { label_config: offsetsRef.current, logo_uri: logoUriRef.current });
       setSaving(false);
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
     }, 700);
-    return () => clearTimeout(t);
-  }, [config, logoUri, open, seller]);
-
-  const onMove = useCallback((e) => {
-    const d = dragRef.current;
-    if (!d) return;
-    const dx = ((e.clientX - d.startX) / d.rect.width) * 100;
-    const dy = ((e.clientY - d.startY) / d.rect.height) * 100;
-    const nx = Math.max(0, Math.min(100, d.startPos.x + dx));
-    const ny = Math.max(0, Math.min(100, d.startPos.y + dy));
-    setConfig((prev) => ({ ...prev, [d.key]: { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 } }));
   }, []);
 
-  const onUp = useCallback(() => {
-    dragRef.current = null;
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-  }, [onMove]);
+  useEffect(() => {
+    if (open && seller) {
+      const offs = getOffsets(seller);
+      offsetsRef.current = offs;
+      logoUriRef.current = seller.logo_uri || '';
+      setLogoPreview('');
+      if (seller.logo_uri) {
+        base44.integrations.Core.CreateFileSignedUrl({ file_uri: seller.logo_uri })
+          .then(({ signed_url }) => { setLogoPreview(signed_url); setDoc(buildDoc(offs, signed_url)); })
+          .catch(() => setDoc(buildDoc(offs, LOGO_URL)));
+      } else {
+        setDoc(buildDoc(offs, LOGO_URL));
+      }
+    }
+  }, [open, seller, buildDoc]);
 
-  const startDrag = (e, key) => {
-    e.preventDefault();
-    const rect = canvasRef.current.getBoundingClientRect();
-    dragRef.current = { key, startX: e.clientX, startY: e.clientY, startPos: { ...config[key] }, rect };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-  };
+  useEffect(() => {
+    const onMsg = (e) => {
+      const d = e.data;
+      if (!d || d.type !== 'label-offset') return;
+      offsetsRef.current = { ...offsetsRef.current, [d.key]: { dx: d.dx, dy: d.dy } };
+      doSave();
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [doSave]);
 
   const handleLogo = async (e) => {
     const file = e.target.files?.[0];
@@ -95,18 +125,20 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
     setUploading(true);
     const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
     const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri });
-    setLogoUri(file_uri);
+    logoUriRef.current = file_uri;
     setLogoPreview(signed_url);
+    setDoc(buildDoc(offsetsRef.current, signed_url));
     setUploading(false);
+    doSave();
+  };
+
+  const resetDefault = () => {
+    offsetsRef.current = JSON.parse(JSON.stringify(DEFAULT_OFFSETS));
+    setDoc(buildDoc(offsetsRef.current, logoPreview || LOGO_URL));
+    doSave();
   };
 
   if (!seller) return null;
-
-  const values = getElementValues(SAMPLE_ORDER, SAMPLE_ITEM, 0, 0, 1);
-  const imgSrc = {
-    logo: logoPreview || LOGO_URL,
-    qr: 'https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=0&data=preview',
-  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -136,49 +168,19 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Arraste cada elemento para posicionar na etiqueta (10 × 4,8 cm).
+            Arraste cada elemento para ajustar a posição. O layout padrão é o mesmo da etiqueta atual.
           </p>
 
-          <div
-            ref={canvasRef}
-            className="relative bg-white border-2 border-dashed rounded-lg overflow-hidden touch-none select-none mx-auto"
-            style={{ width: '100%', aspectRatio: '100 / 48' }}
-          >
-            {LABEL_ELEMENTS.map((meta) => {
-              const pos = config[meta.key] || { x: 0, y: 0 };
-              return (
-                <div
-                  key={meta.key}
-                  onPointerDown={(e) => startDrag(e, meta.key)}
-                  className="absolute cursor-move group"
-                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, width: `${meta.w}%` }}
-                  title={meta.label}
-                >
-                  <div className="ring-1 ring-transparent group-hover:ring-primary/60 rounded">
-                    {meta.image ? (
-                      <img src={imgSrc[meta.key]} className="w-full h-auto block pointer-events-none" alt={meta.label} />
-                    ) : (
-                      <div
-                        style={{
-                          fontSize: `${(meta.fontSize * cw) / 100}px`,
-                          fontWeight: meta.weight || 600,
-                          textAlign: meta.align || 'center',
-                          lineHeight: 1.05,
-                          borderBottom: meta.border ? '1px solid #000' : 'none',
-                          paddingBottom: meta.border ? 1 : 0,
-                        }}
-                      >
-                        {values[meta.key]}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+          <div className="rounded-lg overflow-hidden border bg-muted/30">
+            <iframe
+              title="Pré-visualização da etiqueta"
+              srcDoc={doc}
+              style={{ width: '100%', height: 220, border: 0, display: 'block' }}
+            />
           </div>
 
           <div className="flex justify-between">
-            <Button variant="outline" size="sm" onClick={() => setConfig({ ...DEFAULT_LABEL_CONFIG })}>
+            <Button variant="outline" size="sm" onClick={resetDefault}>
               Restaurar padrão
             </Button>
             <Button size="sm" onClick={() => onOpenChange(false)}>
