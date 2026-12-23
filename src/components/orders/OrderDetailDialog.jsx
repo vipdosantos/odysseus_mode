@@ -15,6 +15,8 @@ import OrdemProducaoPrint from './OrdemProducaoPrint';
 import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
 import { calcSquareMeters, calcTotalSquareMeters, calcEpsPlates, calcTotalEpsPlates, fmtM2, fmtQty } from '@/lib/squareMeters';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
+import { base44 } from '@/api/base44Client';
+import { getLabelConfig, getElementValues, LABEL_ELEMENT_MAP } from '@/lib/labelConfig';
 
 export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, canEdit, onStatusChange, onDelete, onArchive, columns }) {
   const [zoomQR, setZoomQR] = useState(null); // { url, label }
@@ -28,7 +30,26 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
   const nextStatus = cols[currentIdx + 1];
   const prevStatus = cols[currentIdx - 1];
 
-  const handlePrintLabels = () => {
+  const handlePrintLabels = async () => {
+    // Busca o vendedor para usar logo e layout personalizados da etiqueta
+    let sellerRecord = null;
+    if (order.seller_id) {
+      try { sellerRecord = await base44.entities.Seller.get(order.seller_id); } catch (e) { sellerRecord = null; }
+    }
+    if (!sellerRecord && order.seller_name) {
+      try { const arr = await base44.entities.Seller.filter({ name: order.seller_name }); sellerRecord = arr[0] || null; } catch (e) { sellerRecord = null; }
+    }
+    const cfg = getLabelConfig(sellerRecord);
+    const posStyle = (k) => `left:${cfg[k].x}%;top:${cfg[k].y}%;width:${LABEL_ELEMENT_MAP[k].w}%;`;
+    const txtEl = (k, val, extra = '') => {
+      const m = LABEL_ELEMENT_MAP[k];
+      const border = m.border ? 'border-bottom:0.3mm solid #000;padding-bottom:0.5mm;' : '';
+      return `<div class="el" style="${posStyle(k)}font-size:${m.fontSize}mm;font-weight:${m.weight || 600};text-align:${m.align || 'center'};line-height:1.05;${border}${extra}">${val ?? ''}</div>`;
+    };
+    let logoUrl = LOGO_URL;
+    if (sellerRecord && sellerRecord.logo_uri) {
+      try { const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: sellerRecord.logo_uri }); logoUrl = signed_url; } catch (e) { logoUrl = LOGO_URL; }
+    }
     // Each unit gets a UNIQUE QR with its unit index to prevent double-scan errors
     const labels = (order.items || []).flatMap((item, idx) => {
       const qty = item.quantity || 0;
@@ -43,36 +64,19 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
           id: unitId,
         });
         const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&color=000000&bgcolor=ffffff&margin=0&data=${encodeURIComponent(qrData)}`;
-        const seller = order.seller_name || '';
-        const sellerPhone = order.seller_phone || '';
-        const enchLabel = order.tipo_enchimento && order.tipo_enchimento !== 'Nenhum' ? ` - ${order.tipo_enchimento}` : '';
-        const trussLabel = item.truss_type ? TRUSS_TYPE_LABEL(item.truss_type) : '';
-        const specLabel = `Laje ${trussLabel}${enchLabel}`;
-        const localMontagem = item.local_montagem || '';
-        const adics = (item.adicionais || []).filter(a => a.quantity > 0).map(a => `${a.quantity}${FERRO_LABEL(a.diametro)}/ `).join('');
+        const values = getElementValues(order, item, idx, i, qty);
         return `
         <div class="page"><div class="label">
-          <div class="top-section">
-            <div class="logo-section">
-              <img src="${LOGO_URL}" class="brand-logo" />
-            </div>
-            <div class="seller-info">
-              <div class="seller-name">${seller}</div>
-              <div class="seller-phone">${sellerPhone}</div>
-            </div>
-            <div class="qr-row">
-              <span class="local-mont">${localMontagem ? 'L' + localMontagem : 'L' + (i + 1)}</span>
-              <img src="${qrUrl}" class="qr" />
-            </div>
-          </div>
-          <div class="spacer"></div>
-          <div class="footer">
-            <div class="spec-title">${specLabel}</div>
-            <div class="adicionais">${adics}</div>
-            <div class="size">${item.size || ''}</div>
-            <div class="client">${order.client_name || ''}</div>
-            <div class="qty-vigota">QTDE VIGOTA: ${i + 1}/${qty}</div>
-          </div>
+          <img class="el" src="${logoUrl}" style="${posStyle('logo')}height:auto;" />
+          <img class="el" src="${qrUrl}" style="${posStyle('qr')}height:auto;" />
+          ${txtEl('local', values.local, 'line-height:1;')}
+          ${txtEl('sellerName', values.sellerName, 'text-align:left;')}
+          ${txtEl('sellerPhone', values.sellerPhone, 'text-align:left;')}
+          ${txtEl('spec', values.spec)}
+          ${txtEl('adicionais', values.adicionais)}
+          ${txtEl('size', values.size, 'line-height:1;')}
+          ${txtEl('client', values.client)}
+          ${txtEl('qty', values.qty)}
         </div></div>`;
       });
     }).join('');
@@ -82,68 +86,9 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
       @page { size: 100mm 48mm; margin: 0; }
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: 'Inter', Arial, Helvetica, sans-serif; background: #fff; color: #000; }
-      .page {
-        width: 100mm; height: 48mm;
-        position: relative; overflow: hidden;
-        page-break-after: always;
-      }
-      .label {
-        width: 48mm; height: 100mm;
-        position: absolute; top: 50%; left: 50%;
-        transform: translate(-50%, -50%) rotate(90deg);
-        transform-origin: center center;
-        overflow: hidden;
-        background: #fff;
-        display: flex; flex-direction: column;
-        align-items: center;
-        padding: 3mm 2mm;
-      }
-      .top-section {
-        flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%;
-        transform: rotate(180deg);
-        margin-bottom: 2mm;
-      }
-      .logo-section {
-        width: 100%; display: flex; justify-content: center;
-        margin-bottom: 1mm;
-      }
-      .brand-logo { height: 6mm; width: auto; }
-      .qr-row {
-        display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%;
-      }
-      .local-mont {
-        font-size: 10mm; font-weight: 800; line-height: 1; text-align: center;
-      }
-      .qr { width: 18mm; height: 18mm; display: block; }
-      .seller-info {
-        width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm;
-        margin-bottom: 1mm;
-      }
-      .seller-name { font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; }
-      .seller-phone { font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; }
-      .spacer { flex: 1; }
-      .footer { flex: 0 0 auto; width: 100%; }
-      .spec-title {
-        width: 100%; font-size: 5mm; font-weight: 800; text-align: center;
-        border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm;
-        margin-bottom: 1mm;
-      }
-      .adicionais {
-        width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center;
-        margin-bottom: 1mm; word-break: break-word; line-height: 1.1;
-      }
-      .size {
-        font-size: 14mm; font-weight: 800; line-height: 1; text-align: center;
-        margin-bottom: 2mm;
-      }
-      .client {
-        font-size: 4mm; font-weight: 600; text-align: center;
-        border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm;
-        margin-bottom: 1mm;
-      }
-      .qty-vigota {
-        font-size: 4mm; font-weight: 700; text-align: center;
-      }
+      .page { width: 100mm; height: 48mm; position: relative; overflow: hidden; page-break-after: always; }
+      .label { position: absolute; inset: 0; }
+      .el { position: absolute; }
       @media print { body { margin: 0; } }
     </style></head>
     <body>${labels}</body></html>`;

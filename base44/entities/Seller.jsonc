@@ -32,9 +32,9 @@
       "type": "string",
       "description": "Observa\u00e7\u00f5es"
     },
-    "logo_url": {
+    "logo_uri": {
       "type": "string",
-      "description": "Logo do vendedor usada na etiqueta (URL)"
+      "description": "Logo do vendedor usada na etiqueta (arquivo privado)"
     },
     "label_config": {
       "type": "object",

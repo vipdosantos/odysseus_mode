@@ -16,7 +16,8 @@ const SAMPLE_ITEM = { size: '3,00', truss_type: 'H8', local_montagem: '', adicio
 
 export default function LabelEditor({ seller, open, onOpenChange }) {
   const [config, setConfig] = useState(DEFAULT_LABEL_CONFIG);
-  const [logoUrl, setLogoUrl] = useState('');
+  const [logoUri, setLogoUri] = useState('');
+  const [logoPreview, setLogoPreview] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -28,7 +29,13 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
   useEffect(() => {
     if (open && seller) {
       setConfig(getLabelConfig(seller));
-      setLogoUrl(seller.logo_url || '');
+      setLogoUri(seller.logo_uri || '');
+      setLogoPreview('');
+      if (seller.logo_uri) {
+        base44.integrations.Core.CreateFileSignedUrl({ file_uri: seller.logo_uri })
+          .then(({ signed_url }) => setLogoPreview(signed_url))
+          .catch(() => setLogoPreview(''));
+      }
       skipFirstSave.current = true;
     }
   }, [open, seller]);
@@ -50,13 +57,13 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
     }
     setSaving(true);
     const t = setTimeout(async () => {
-      await base44.entities.Seller.update(seller.id, { label_config: config, logo_url: logoUrl });
+      await base44.entities.Seller.update(seller.id, { label_config: config, logo_uri: logoUri });
       setSaving(false);
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
     }, 700);
     return () => clearTimeout(t);
-  }, [config, logoUrl, open, seller]);
+  }, [config, logoUri, open, seller]);
 
   const onMove = useCallback((e) => {
     const d = dragRef.current;
@@ -86,8 +93,10 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
-    setLogoUrl(file_url);
+    const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+    const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri });
+    setLogoUri(file_uri);
+    setLogoPreview(signed_url);
     setUploading(false);
   };
 
@@ -95,7 +104,7 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
 
   const values = getElementValues(SAMPLE_ORDER, SAMPLE_ITEM, 0, 0, 1);
   const imgSrc = {
-    logo: logoUrl || LOGO_URL,
+    logo: logoPreview || LOGO_URL,
     qr: 'https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=0&data=preview',
   };
 
@@ -112,7 +121,7 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
               <span>Logo do vendedor</span>
               <input type="file" accept="image/*" className="hidden" onChange={handleLogo} />
             </label>
-            {logoUrl && <img src={logoUrl} className="h-8 object-contain" alt="logo" />}
+            {logoPreview && <img src={logoPreview} className="h-8 object-contain" alt="logo" />}
             <span className="text-xs text-muted-foreground ml-auto">
               {saving ? (
                 'Salvando...'

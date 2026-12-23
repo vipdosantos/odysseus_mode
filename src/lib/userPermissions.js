@@ -21,6 +21,7 @@ export const SCREENS = [
   { path: '/chamados-ti', label: 'Chamados de TI' },
   { path: '/chat', label: 'Chat' },
   { path: '/cadastros', label: 'Cadastros' },
+  { path: '/editor-etiqueta', label: 'Editor de Etiqueta' },
   { path: '/api-config', label: 'Integração API' },
   { path: '/orcamentos', label: 'Orçamentos' },
   { path: '/usuarios', label: 'Usuários' },
@@ -41,6 +42,7 @@ const ROLE_DEFAULTS = {
     '/chamados-ti': ACCESS_EDITAR,
     '/chat': ACCESS_EDITAR,
     '/cadastros': ACCESS_EDITAR,
+    '/editor-etiqueta': ACCESS_EDITAR,
   },
   financeiro: {
     '/': ACCESS_VER,
@@ -60,6 +62,7 @@ const ROLE_DEFAULTS = {
     '/orcamentos': ACCESS_EDITAR,
     '/chamados-ti': ACCESS_EDITAR,
     '/chat': ACCESS_EDITAR,
+    '/editor-etiqueta': ACCESS_EDITAR,
   },
   visualizador: {
     '/': ACCESS_VER,
@@ -88,6 +91,7 @@ const ROLE_DEFAULTS = {
     '/chamados-ti': ACCESS_EDITAR,
     '/chat': ACCESS_EDITAR,
     '/cadastros': ACCESS_EDITAR,
+    '/editor-etiqueta': ACCESS_EDITAR,
     '/motorista': ACCESS_VER,
   },
   projectista: {

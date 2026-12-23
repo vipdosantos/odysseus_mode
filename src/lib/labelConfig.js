@@ -46,7 +46,7 @@ export function getLabelConfig(seller) {
 }
 
 export function getSellerLogo(seller) {
-  return (seller && seller.logo_url) || LOGO_URL;
+  return (seller && seller.logo_uri) || LOGO_URL;
 }
 
 // Valores exibidos em cada elemento da etiqueta

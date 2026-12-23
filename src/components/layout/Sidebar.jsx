@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Package, Factory, DollarSign, Users, 
   ChevronLeft, ChevronRight, ScanLine, LogOut, BookUser,
   CalendarDays, ClipboardList, Wrench, FlaskConical,
-  Landmark, FileText, ShoppingCart, Boxes, ClipboardCheck, Ruler, Code2, Truck, Receipt, Headphones
+  Landmark, FileText, ShoppingCart, Boxes, ClipboardCheck, Ruler, Code2, Truck, Receipt, Headphones, Tag
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,7 @@ const navItems = [
   { path: '/orcamentos', icon: Receipt, label: 'Orçamentos', roles: ['admin', 'operador', 'financeiro', 'vendedor', 'visualizador', 'encarregado'] },
   { path: '/chamados-ti', icon: Headphones, label: 'Chamados de TI', roles: ['admin', 'operador', 'financeiro', 'visualizador', 'motorista', 'encarregado', 'vendedor'] },
   { path: '/cadastros', icon: BookUser, label: 'Cadastros', roles: ['admin', 'operador', 'encarregado'] },
+  { path: '/editor-etiqueta', icon: Tag, label: 'Editor de Etiqueta', roles: ['admin', 'operador', 'vendedor', 'encarregado'] },
   { path: '/api-config', icon: Code2, label: 'Integração API', roles: ['admin'] },
   { path: '/usuarios', icon: Users, label: 'Usuários', roles: ['admin'] },
 ];
