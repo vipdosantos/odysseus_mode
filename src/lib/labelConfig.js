@@ -1,5 +1,5 @@
 import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
-import { LOGO_URL } from '@/components/layout/ModelajesLogo';
+import { printLabelsPdf } from '@/lib/labelPrintPdf';
 
 // Chaves dos elementos editáveis da etiqueta
 export const LABEL_KEYS = ['logo', 'sellerName', 'sellerPhone', 'qr', 'local', 'spec', 'adicionais', 'size', 'client', 'qty'];
@@ -14,7 +14,11 @@ export function getOffsets(seller) {
   const saved = (seller && seller.label_config) || {};
   const merged = {};
   LABEL_KEYS.forEach((k) => {
-    merged[k] = { dx: 0, dy: 0, ...(saved[k] || {}) };
+    const offset = saved[k] || {};
+    merged[k] = {
+      dx: Number.isFinite(Number(offset.dx)) ? Number(offset.dx) : 0,
+      dy: Number.isFinite(Number(offset.dy)) ? Number(offset.dy) : 0,
+    };
   });
   return merged;
 }
@@ -39,72 +43,40 @@ export function getElementValues(order, item, idx, i, qty) {
   };
 }
 
-// CSS original da etiqueta (100mm x 48mm, etiqueta girada 90°)
+// One layout for the editor and the fixed-size print document.
+const LABEL_RULES = `
+.page { width: 100mm; height: 48mm; position: relative; overflow: hidden; background: #fff; }
+.label { width: 48mm; height: 100mm; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); transform-origin: center; overflow: hidden; background: #fff; color: #000; font-family: Inter, Arial, Helvetica, sans-serif; line-height: 1.1; display: flex; flex-direction: column; align-items: center; padding: 3mm 2mm; }
+.top-section { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%; transform: rotate(180deg); margin-bottom: 2mm; }
+.logo-section { width: 100%; display: flex; justify-content: center; margin-bottom: 1mm; }
+.brand-logo { display: block; height: 6mm; width: auto; max-width: 100%; object-fit: contain; }
+.seller-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm; margin-bottom: 1mm; }
+.seller-name { width: 100%; font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; overflow-wrap: anywhere; }
+.seller-phone { width: 100%; font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; white-space: nowrap; }
+.qr-row { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; }
+.local-mont { max-width: calc(100% - 20mm); min-width: 0; font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; overflow-wrap: anywhere; }
+.qr { flex: 0 0 18mm; width: 18mm; height: 18mm; max-width: none; display: block; }
+.spacer { flex: 1; min-height: 0; }
+.footer { flex: 0 0 auto; width: 100%; }
+.spec-title { width: 100%; font-size: 5mm; font-weight: 800; line-height: 1.1; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; overflow-wrap: anywhere; }
+.adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 1mm; word-break: break-word; line-height: 1.1; }
+.size { width: 100%; font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; white-space: nowrap; }
+.client { width: 100%; font-size: 4mm; font-weight: 600; line-height: 1.1; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; overflow-wrap: anywhere; }
+.qty-vigota { width: 100%; font-size: 4mm; font-weight: 700; line-height: 1.1; text-align: center; white-space: nowrap; }
+`;
+
 export const LABEL_CSS = `
 @page { size: 100mm 48mm; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'Inter', Arial, Helvetica, sans-serif; background: #fff; color: #000; }
-.page { width: 100mm; height: 48mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; background: #fff; }
-.page:last-child { page-break-after: auto; break-after: auto; }
-.label {
-  width: 48mm; height: 100mm;
-  position: absolute; top: 50%; left: 50%;
-  transform: translate(-50%, -50%) rotate(90deg);
-  transform-origin: center center;
-  overflow: hidden; background: #fff;
-  display: flex; flex-direction: column;
-  align-items: center;
-  padding: 3mm 2mm;
-}
-.top-section { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%; transform: rotate(180deg); margin-bottom: 2mm; }
-.logo-section { width: 100%; display: flex; justify-content: center; margin-bottom: 1mm; }
-.brand-logo { height: 6mm; width: auto; }
-.seller-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm; margin-bottom: 1mm; }
-.seller-name { font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; }
-.seller-phone { font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; }
-.qr-row { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; }
-.local-mont { font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; }
-.qr { width: 18mm; height: 18mm; display: block; }
-.spacer { flex: 1; }
-.footer { flex: 0 0 auto; width: 100%; }
-.spec-title { width: 100%; font-size: 5mm; font-weight: 800; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
-.adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 1mm; word-break: break-word; line-height: 1.1; }
-.size { font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; }
-.client { font-size: 4mm; font-weight: 600; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
-.qty-vigota { font-size: 4mm; font-weight: 700; text-align: center; }
+body { background: #fff; color: #000; }
+${LABEL_RULES}
+.page { break-after: page; }
+.page:last-child { break-after: auto; }
 `;
 
-// Versão escopada da mesma CSS, para o preview dentro do app (não vaza estilos)
 export const LABEL_CSS_SCOPED = `
-.lblpv * { box-sizing: border-box; }
-.lblpv .page { width: 100mm; height: 48mm; position: relative; overflow: hidden; background: #fff; }
-.lblpv .label {
-  width: 48mm; height: 100mm;
-  position: absolute; top: 50%; left: 50%;
-  transform: translate(-50%, -50%) rotate(90deg);
-  transform-origin: center center;
-  overflow: hidden; background: #fff;
-  display: flex; flex-direction: column;
-  align-items: center;
-  padding: 3mm 2mm;
-  color: #000;
-}
-.lblpv .top-section { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%; transform: rotate(180deg); margin-bottom: 2mm; }
-.lblpv .logo-section { width: 100%; display: flex; justify-content: center; margin-bottom: 1mm; }
-.lblpv .brand-logo { height: 6mm; width: auto; }
-.lblpv .seller-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm; margin-bottom: 1mm; }
-.lblpv .seller-name { font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; }
-.lblpv .seller-phone { font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; }
-.lblpv .qr-row { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; }
-.lblpv .local-mont { font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; }
-.lblpv .qr { width: 18mm; height: 18mm; display: block; }
-.lblpv .spacer { flex: 1; }
-.lblpv .footer { flex: 0 0 auto; width: 100%; }
-.lblpv .spec-title { width: 100%; font-size: 5mm; font-weight: 800; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
-.lblpv .adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 1mm; word-break: break-word; line-height: 1.1; }
-.lblpv .size { font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; }
-.lblpv .client { font-size: 4mm; font-weight: 600; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
-.lblpv .qty-vigota { font-size: 4mm; font-weight: 700; text-align: center; }
+.lblpv, .lblpv * { box-sizing: border-box; margin: 0; padding: 0; }
+${LABEL_RULES.replace(/(^|\n)(\.[^{]+)\{/g, '$1.lblpv $2{')}
 .lblpv [style*="cursor: move"]:hover { outline: 1px dashed #f59e0b; outline-offset: 2px; }
 `;
 
@@ -117,82 +89,35 @@ function tf(offsets, k) {
   return `transform:translate(${dx}mm,${dy}mm);`;
 }
 
-// Monta o HTML de uma etiqueta (mesmo layout original, com deslocamentos aplicados)
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+
+// Preserve literal order text and seller offsets in both renderers.
 export function renderLabelHtml(values, offsets, qrUrl, logoUrl) {
+  const text = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, escapeHtml(value)]));
   return `<div class="page"><div class="label">
     <div class="top-section">
-      <div class="logo-section" data-key="logo" style="${tf(offsets, 'logo')}"><img src="${logoUrl}" class="brand-logo" /></div>
+      <div class="logo-section" data-key="logo" style="${tf(offsets, 'logo')}"><img src="${escapeHtml(logoUrl)}" class="brand-logo" alt="Logo" /></div>
       <div class="seller-info">
-        <div class="seller-name" data-key="sellerName" style="${tf(offsets, 'sellerName')}">${values.sellerName}</div>
-        <div class="seller-phone" data-key="sellerPhone" style="${tf(offsets, 'sellerPhone')}">${values.sellerPhone}</div>
+        <div class="seller-name" data-key="sellerName" style="${tf(offsets, 'sellerName')}">${text.sellerName}</div>
+        <div class="seller-phone" data-key="sellerPhone" style="${tf(offsets, 'sellerPhone')}">${text.sellerPhone}</div>
       </div>
       <div class="qr-row">
-        <span class="local-mont" data-key="local" style="${tf(offsets, 'local')}">${values.local}</span>
-        <img src="${qrUrl}" class="qr" data-key="qr" style="${tf(offsets, 'qr')}" />
+        <span class="local-mont" data-key="local" style="${tf(offsets, 'local')}">${text.local}</span>
+        <img src="${escapeHtml(qrUrl)}" class="qr" data-key="qr" style="${tf(offsets, 'qr')}" alt="QR Code" />
       </div>
     </div>
     <div class="spacer"></div>
     <div class="footer">
-      <div class="spec-title" data-key="spec" style="${tf(offsets, 'spec')}">${values.spec}</div>
-      <div class="adicionais" data-key="adicionais" style="${tf(offsets, 'adicionais')}">${values.adicionais}</div>
-      <div class="size" data-key="size" style="${tf(offsets, 'size')}">${values.size}</div>
-      <div class="client" data-key="client" style="${tf(offsets, 'client')}">${values.client}</div>
-      <div class="qty-vigota" data-key="qty" style="${tf(offsets, 'qty')}">${values.qty}</div>
+      <div class="spec-title" data-key="spec" style="${tf(offsets, 'spec')}">${text.spec}</div>
+      <div class="adicionais" data-key="adicionais" style="${tf(offsets, 'adicionais')}">${text.adicionais}</div>
+      <div class="size" data-key="size" style="${tf(offsets, 'size')}">${text.size}</div>
+      <div class="client" data-key="client" style="${tf(offsets, 'client')}">${text.client}</div>
+      <div class="qty-vigota" data-key="qty" style="${tf(offsets, 'qty')}">${text.qty}</div>
     </div>
   </div></div>`;
 }
 
-// Imprime as etiquetas na janela principal com @page próprio (100x48mm).
-// Recebe apenas os <div class="page">...</div> já montados.
-export function printLabelHtml(labelsHtml) {
-  document.getElementById('etq-print')?.remove();
-  document.getElementById('etq-print-style')?.remove();
-
-  const root = document.createElement('div');
-  root.id = 'etq-print';
-  root.innerHTML = labelsHtml;
-  document.body.appendChild(root);
-
-  const style = document.createElement('style');
-  style.id = 'etq-print-style';
-  style.textContent = `
-@media print {
-  @page { size: 100mm 48mm; margin: 0; }
-  html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-  body > *:not(#etq-print) { display: none !important; }
-  body * { visibility: hidden !important; }
-  #etq-print, #etq-print * { visibility: visible !important; }
-  #etq-print { display: block !important; width: 100mm; margin: 0; padding: 0; }
-  #etq-print * { box-sizing: border-box; }
-  #etq-print .page { width: 100mm; height: 48mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; background: #fff; }
-  #etq-print .page:last-child { page-break-after: auto; break-after: auto; }
-  #etq-print .label { width: 48mm; height: 100mm; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); transform-origin: center center; overflow: hidden; background: #fff; display: flex; flex-direction: column; align-items: center; padding: 3mm 2mm; }
-  #etq-print .top-section { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%; transform: rotate(180deg); margin-bottom: 2mm; }
-  #etq-print .logo-section { width: 100%; display: flex; justify-content: center; margin-bottom: 1mm; }
-  #etq-print .brand-logo { height: 6mm !important; width: auto !important; max-width: none !important; }
-  #etq-print .seller-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm; margin-bottom: 1mm; }
-  #etq-print .seller-name { font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; }
-  #etq-print .seller-phone { font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; }
-  #etq-print .qr-row { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; }
-  #etq-print .local-mont { font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; }
-  #etq-print .qr { width: 18mm !important; height: 18mm !important; display: block !important; max-width: none !important; }
-  #etq-print .spacer { flex: 1; }
-  #etq-print .footer { flex: 0 0 auto; width: 100%; }
-  #etq-print .spec-title { width: 100%; font-size: 5mm; font-weight: 800; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
-  #etq-print .adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 1mm; word-break: break-word; line-height: 1.1; }
-  #etq-print .size { font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; }
-  #etq-print .client { font-size: 4mm; font-weight: 600; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
-  #etq-print .qty-vigota { font-size: 4mm; font-weight: 700; text-align: center; }
-}
-`;
-  document.head.appendChild(style);
-
-  const cleanup = () => {
-    try { root.remove(); } catch (e) { /* ignore */ }
-    try { style.remove(); } catch (e) { /* ignore */ }
-    window.removeEventListener('afterprint', cleanup);
-  };
-  window.addEventListener('afterprint', cleanup, { once: true });
-  window.print();
-  setTimeout(cleanup, 120000);
+// Fixed PDF pages do not inherit the application's A4 print rules or modal state.
+export function printLabelHtml(labelsHtml, printWindow) {
+  return printLabelsPdf(labelsHtml, LABEL_CSS_SCOPED, printWindow);
 }

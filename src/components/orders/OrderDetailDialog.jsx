@@ -25,6 +25,7 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
   const [showOrdemProducao, setShowOrdemProducao] = useState(false);
   const [labelOpen, setLabelOpen] = useState(false);
   const [labelSeller, setLabelSeller] = useState(null);
+  const [printingLabels, setPrintingLabels] = useState(false);
   if (!order) return null;
   const cols = (columns && columns.length > 0) ? columns : DEFAULT_STATUSES;
   const STATUS_MAP = Object.fromEntries(cols.map(c => [c.key, c]));
@@ -46,32 +47,45 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
   };
 
   const handlePrintLabels = async () => {
-    const sellerRecord = await resolveSeller();
-    const offsets = getOffsets(sellerRecord);
-    let logoUrl = LOGO_URL;
-    if (sellerRecord && sellerRecord.logo_uri) {
-      try { const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: sellerRecord.logo_uri }); logoUrl = signed_url; } catch (e) { logoUrl = LOGO_URL; }
+    if (!(order.items || []).some((item) => Number(item.quantity) > 0)) {
+      toast.error('Este pedido não possui unidades para imprimir.');
+      return;
     }
-    // Each unit gets a UNIQUE QR with its unit index to prevent double-scan errors
-    const labels = (order.items || []).flatMap((item, idx) => {
-      const qty = item.quantity || 0;
-      return Array.from({ length: qty }, (_, i) => {
-        const unitId = `${order.order_number}-I${idx}-${item.size}-UN${i + 1}`;
-        const qrData = JSON.stringify({
-          pedido: order.order_number,
-          item_idx: idx,
-          tamanho: item.size,
-          unidade: i + 1,
-          total: qty,
-          id: unitId,
+    // Open on the actual tap, before any request, to avoid blocked print windows.
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Permita a abertura de janelas para imprimir as etiquetas.');
+      return;
+    }
+    printWindow.document.title = 'Preparando etiquetas';
+    const message = printWindow.document.createElement('p');
+    message.textContent = 'Preparando etiquetas de 10 × 4,8 cm. Aguarde o carregamento dos QR Codes…';
+    printWindow.document.body.appendChild(message);
+    setPrintingLabels(true);
+    try {
+      const sellerRecord = await resolveSeller();
+      const offsets = getOffsets(sellerRecord);
+      let logoUrl = LOGO_URL;
+      if (sellerRecord?.logo_uri) {
+        const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: sellerRecord.logo_uri });
+        logoUrl = signed_url;
+      }
+      const labels = (order.items || []).flatMap((item, idx) => {
+        const qty = Math.max(0, Math.floor(Number(item.quantity) || 0));
+        return Array.from({ length: qty }, (_, i) => {
+          const unitId = `${order.order_number}-I${idx}-${item.size}-UN${i + 1}`;
+          const qrData = JSON.stringify({ pedido: order.order_number, item_idx: idx, tamanho: item.size, unidade: i + 1, total: qty, id: unitId });
+          const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&color=000000&bgcolor=ffffff&margin=0&data=${encodeURIComponent(qrData)}`;
+          return renderLabelHtml(getElementValues(order, item, idx, i, qty), offsets, qrUrl, logoUrl);
         });
-        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&color=000000&bgcolor=ffffff&margin=0&data=${encodeURIComponent(qrData)}`;
-        const values = getElementValues(order, item, idx, i, qty);
-        return renderLabelHtml(values, offsets, qrUrl, logoUrl);
-      });
-    }).join('');
-
-    printLabelHtml(labels);
+      }).join('');
+      await printLabelHtml(labels, printWindow);
+    } catch (error) {
+      printWindow.close();
+      toast.error(error.message || 'Não foi possível preparar as etiquetas.');
+    } finally {
+      setPrintingLabels(false);
+    }
   };
 
   const openLabelEditor = async () => {
@@ -266,8 +280,8 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
               )}
 
               <div className="flex gap-2 pt-2 flex-wrap">
-                <Button onClick={handlePrintLabels} variant="outline" className="flex-1 min-w-[140px]">
-                  <Printer className="w-4 h-4 mr-2" /> Imprimir Etiquetas
+                <Button onClick={handlePrintLabels} disabled={printingLabels} variant="outline" className="flex-1 min-w-[140px]">
+                  <Printer className="w-4 h-4 mr-2" /> {printingLabels ? 'Preparando etiquetas...' : 'Imprimir Etiquetas'}
                 </Button>
                 <Button onClick={openLabelEditor} variant="outline" className="flex-1 min-w-[140px]">
                   <Tag className="w-4 h-4 mr-2" /> Editar Etiqueta
