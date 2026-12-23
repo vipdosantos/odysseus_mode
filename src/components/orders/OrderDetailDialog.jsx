@@ -51,7 +51,7 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
         const localMontagem = item.local_montagem || '';
         const adics = (item.adicionais || []).filter(a => a.quantity > 0).map(a => `${a.quantity}${FERRO_LABEL(a.diametro)}/ `).join('');
         return `
-        <div class="label">
+        <div class="page"><div class="label">
           <div class="top-section">
             <div class="logo-section">
               <img src="${LOGO_URL}" class="brand-logo" />
@@ -73,19 +73,27 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
             <div class="client">${order.client_name || ''}</div>
             <div class="qty-vigota">QTDE VIGOTA: ${i + 1}/${qty}</div>
           </div>
-        </div>`;
+        </div></div>`;
       });
     }).join('');
 
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiquetas #${order.order_number}</title>
     <style>
-      @page { size: 48mm 100mm; margin: 0; }
+      @page { size: 100mm 48mm; margin: 0; }
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: 'Inter', Arial, Helvetica, sans-serif; background: #fff; color: #000; }
+      .page {
+        width: 100mm; height: 48mm;
+        position: relative; overflow: hidden;
+        page-break-after: always;
+      }
       .label {
         width: 48mm; height: 100mm;
-        page-break-after: always; overflow: hidden;
-        background: #fff; position: relative;
+        position: absolute; top: 50%; left: 50%;
+        transform: translate(-50%, -50%) rotate(90deg);
+        transform-origin: center center;
+        overflow: hidden;
+        background: #fff;
         display: flex; flex-direction: column;
         align-items: center;
         padding: 3mm 2mm;
