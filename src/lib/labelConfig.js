@@ -142,22 +142,58 @@ export function renderLabelHtml(values, offsets, qrUrl, logoUrl) {
   </div></div>`;
 }
 
-// Imprime um HTML de etiquetas usando um iframe isolado (com fallback para srcdoc)
-export function printLabelHtml(html) {
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px;top:0;';
-  document.body.appendChild(iframe);
-  iframe.onload = () => {
-    setTimeout(() => {
-      try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) { /* ignore */ }
-      setTimeout(() => { try { iframe.remove(); } catch (e) { /* ignore */ } }, 2000);
-    }, 900);
+// Imprime as etiquetas na janela principal com @page próprio (100x48mm).
+// Recebe apenas os <div class="page">...</div> já montados.
+export function printLabelHtml(labelsHtml) {
+  document.getElementById('etq-print')?.remove();
+  document.getElementById('etq-print-style')?.remove();
+
+  const root = document.createElement('div');
+  root.id = 'etq-print';
+  root.innerHTML = labelsHtml;
+  document.body.appendChild(root);
+
+  const style = document.createElement('style');
+  style.id = 'etq-print-style';
+  style.textContent = `
+@media print {
+  @page { size: 100mm 48mm; margin: 0; }
+  html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body > *:not(#etq-print) { display: none !important; }
+  body * { visibility: hidden !important; }
+  #etq-print, #etq-print * { visibility: visible !important; }
+  #etq-print { display: block !important; width: 100mm; margin: 0; padding: 0; }
+  #etq-print * { box-sizing: border-box; }
+  #etq-print .page { width: 100mm; height: 48mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; background: #fff; }
+  #etq-print .page:last-child { page-break-after: auto; break-after: auto; }
+  #etq-print .label { width: 48mm; height: 100mm; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); transform-origin: center center; overflow: hidden; background: #fff; display: flex; flex-direction: column; align-items: center; padding: 3mm 2mm; }
+  #etq-print .top-section { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%; transform: rotate(180deg); margin-bottom: 2mm; }
+  #etq-print .logo-section { width: 100%; display: flex; justify-content: center; margin-bottom: 1mm; }
+  #etq-print .brand-logo { height: 6mm !important; width: auto !important; max-width: none !important; }
+  #etq-print .seller-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm; margin-bottom: 1mm; }
+  #etq-print .seller-name { font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; }
+  #etq-print .seller-phone { font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; }
+  #etq-print .qr-row { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; }
+  #etq-print .local-mont { font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; }
+  #etq-print .qr { width: 18mm !important; height: 18mm !important; display: block !important; max-width: none !important; }
+  #etq-print .spacer { flex: 1; }
+  #etq-print .footer { flex: 0 0 auto; width: 100%; }
+  #etq-print .spec-title { width: 100%; font-size: 5mm; font-weight: 800; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
+  #etq-print .adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 1mm; word-break: break-word; line-height: 1.1; }
+  #etq-print .size { font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; }
+  #etq-print .client { font-size: 4mm; font-weight: 600; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; }
+  #etq-print .qty-vigota { font-size: 4mm; font-weight: 700; text-align: center; }
+}
+`;
+  document.head.appendChild(style);
+
+  window.print();
+
+  const cleanup = () => {
+    try { root.remove(); } catch (e) { /* ignore */ }
+    try { style.remove(); } catch (e) { /* ignore */ }
+    window.removeEventListener('afterprint', cleanup);
   };
-  try {
-    iframe.contentDocument.write(html);
-    iframe.contentDocument.close();
-  } catch (e) {
-    iframe.srcdoc = html;
-  }
+  window.addEventListener('afterprint', cleanup, { once: true });
+  setTimeout(cleanup, 5000);
 }
