@@ -79,11 +79,11 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
 
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiquetas #${order.order_number}</title>
     <style>
-      @page { size: 50mm 100mm; margin: 0; }
+      @page { size: 48mm 100mm; margin: 0; }
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: 'Inter', Arial, Helvetica, sans-serif; background: #fff; color: #000; }
       .label {
-        width: 50mm; height: 100mm;
+        width: 48mm; height: 100mm;
         page-break-after: always; overflow: hidden;
         background: #fff; position: relative;
         display: flex; flex-direction: column;
