@@ -17,13 +17,12 @@ export default function OrdemProducaoPrint({ order, onClose }) {
   const docRef = useRef(null);
   // Preenchimento automático: TELA se o pedido tem telas, EPS/LAJOTA conforme tipo_enchimento
   const autoMat = useMemo(() => {
-    if (!order) return { tela: false, eps: false, lajota: false };
-    const temTelas = Array.isArray(order.telas) && order.telas.some(t => (t.quantity || 0) > 0);
-    const ench = order.tipo_enchimento;
+    const telasQty = (order?.telas || []).reduce((a, t) => a + (Number(t.quantity) || 0), 0);
+    const ench = order?.tipo_enchimento;
     return {
-      tela: temTelas,
-      eps: ench === 'EPS',
-      lajota: ench === 'Lajota',
+      tela: { on: telasQty > 0, qty: telasQty > 0 ? String(telasQty) : '' },
+      eps: { on: ench === 'EPS', qty: '' },
+      lajota: { on: ench === 'Lajota', qty: '' },
     };
   }, [order]);
 
@@ -84,6 +83,32 @@ export default function OrdemProducaoPrint({ order, onClose }) {
     );
   };
 
+  // Cada material tem a sua própria quantidade, marcada de forma independente
+  const renderMaterial = (mat, setMat, key, label) => (
+    <div className="flex items-center gap-1">
+      <span className="font-semibold">{label}:</span>
+      <input
+        type="checkbox"
+        checked={mat[key].on}
+        onChange={(e) => setMat({ ...mat, [key]: { ...mat[key], on: e.target.checked } })}
+        className="w-3.5 h-3.5 accent-black print:accent-black"
+      />
+      <input
+        type="number"
+        value={mat[key].qty}
+        onChange={(e) => setMat({ ...mat, [key]: { ...mat[key], qty: e.target.value } })}
+        onWheel={(e) => {
+          const dir = e.deltaY < 0 ? 1 : -1;
+          const cur = parseInt(mat[key].qty) || 0;
+          setMat({ ...mat, [key]: { ...mat[key], qty: String(Math.max(0, cur + dir)) } });
+        }}
+        placeholder="qtde"
+        className="border-b border-black bg-transparent text-center font-semibold w-12 outline-none focus:bg-yellow-50 print:bg-transparent"
+        style={{ WebkitAppearance: 'none', margin: 0 }}
+      />
+    </div>
+  );
+
   const renderColumn = (rows, qtde, setQtde, mat, setMat) => (
     <div className="flex-1">
       <table className="w-full border-collapse text-[9px]">
@@ -102,7 +127,7 @@ export default function OrdemProducaoPrint({ order, onClose }) {
           {rows.map((item, idx) => renderRow(item, idx))}
         </tbody>
       </table>
-      <div className="flex items-center gap-3 mt-1.5 text-[10px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[10px]">
         <div className="flex items-center gap-1">
           <span className="font-semibold">QTDE:</span>
           <input
@@ -118,33 +143,9 @@ export default function OrdemProducaoPrint({ order, onClose }) {
             style={{ WebkitAppearance: 'none', margin: 0 }}
           />
         </div>
-        <div className="flex items-center gap-2">
-          <span className="font-semibold">TELA:</span>
-          <input
-            type="checkbox"
-            checked={mat.tela}
-            onChange={(e) => setMat({ ...mat, tela: e.target.checked })}
-            className="w-3.5 h-3.5 accent-black print:accent-black"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-semibold">EPS:</span>
-          <input
-            type="checkbox"
-            checked={mat.eps}
-            onChange={(e) => setMat({ ...mat, eps: e.target.checked })}
-            className="w-3.5 h-3.5 accent-black print:accent-black"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-semibold">LAJOTA:</span>
-          <input
-            type="checkbox"
-            checked={mat.lajota}
-            onChange={(e) => setMat({ ...mat, lajota: e.target.checked })}
-            className="w-3.5 h-3.5 accent-black print:accent-black"
-          />
-        </div>
+        {renderMaterial(mat, setMat, 'tela', 'TELA')}
+        {renderMaterial(mat, setMat, 'eps', 'EPS')}
+        {renderMaterial(mat, setMat, 'lajota', 'LAJOTA')}
       </div>
       <div className="flex items-center gap-3 mt-1 text-[10px]">
         <span className="font-semibold">CARREGAR:</span>
