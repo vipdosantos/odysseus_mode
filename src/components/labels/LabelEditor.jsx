@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Upload, Loader2, Check } from 'lucide-react';
-import { LABEL_CSS_SCOPED, getOffsets, getElementValues } from '@/lib/labelConfig';
+import { LABEL_CSS_SCOPED, getOffsets, getElementValues, offsetTranslate } from '@/lib/labelConfig';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 
 const SAMPLE_ORDER = {
@@ -105,7 +105,7 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
 
   const values = getElementValues(SAMPLE_ORDER, SAMPLE_ITEM, 0, 0, 1);
   const st = (k) => ({
-    transform: `translate(${offsets[k]?.dx || 0}mm,${offsets[k]?.dy || 0}mm)`,
+    transform: offsetTranslate(offsets, k),
     cursor: 'move',
     touchAction: 'none',
   });
