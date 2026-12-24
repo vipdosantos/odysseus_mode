@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Upload, Loader2, Check } from 'lucide-react';
-import { LABEL_CSS_SCOPED, HEADER_KEYS, getOffsets, getElementValues } from '@/lib/labelConfig';
+import { LABEL_CSS_SCOPED, getOffsets, getElementValues } from '@/lib/labelConfig';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 
 const SAMPLE_ORDER = {
@@ -70,12 +70,8 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
   const move = useCallback((e) => {
     const d = dragRef.current;
     if (!d) return;
-    const sdx = e.clientX - d.sx;
-    const sdy = e.clientY - d.sy;
-    let lpx, lpy;
-    if (d.header) { lpx = -sdy; lpy = sdx; } else { lpx = sdy; lpy = -sdx; }
-    const dx = d.dx0 + lpx / PX_PER_MM;
-    const dy = d.dy0 + lpy / PX_PER_MM;
+    const dx = d.dx0 + (e.clientX - d.sx) / PX_PER_MM;
+    const dy = d.dy0 + (e.clientY - d.sy) / PX_PER_MM;
     setOffsets((prev) => ({ ...prev, [d.key]: { dx, dy } }));
   }, []);
 
@@ -88,7 +84,7 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
   const start = (e, key) => {
     e.preventDefault();
     const cur = offsets[key] || { dx: 0, dy: 0 };
-    dragRef.current = { key, header: HEADER_KEYS.includes(key), sx: e.clientX, sy: e.clientY, dx0: cur.dx, dy0: cur.dy };
+    dragRef.current = { key, sx: e.clientX, sy: e.clientY, dx0: cur.dx, dy0: cur.dy };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };

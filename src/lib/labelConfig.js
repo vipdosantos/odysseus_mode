@@ -46,18 +46,18 @@ export function getElementValues(order, item, idx, i, qty) {
 // One layout for the editor and the fixed-size print document.
 const LABEL_RULES = `
 .page { width: 100mm; height: 48mm; position: relative; overflow: hidden; background: #fff; }
-.label { width: 48mm; height: 100mm; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); transform-origin: center; overflow: hidden; background: #fff; color: #000; font-family: Inter, Arial, Helvetica, sans-serif; line-height: 1.1; display: flex; flex-direction: column; align-items: center; padding: 3mm 2mm; }
-.top-section { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 100%; transform: rotate(180deg); margin-bottom: 2mm; }
+.label { width: 100mm; height: 48mm; position: relative; overflow: hidden; background: #fff; color: #000; font-family: Inter, Arial, Helvetica, sans-serif; line-height: 1.1; display: flex; align-items: stretch; gap: 2mm; padding: 2mm; }
+.footer { order: 1; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.top-section { order: 2; flex: 0 0 36mm; display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 0.3mm solid #000; padding-left: 2mm; }
+.spacer { display: none; }
 .logo-section { width: 100%; display: flex; justify-content: center; margin-bottom: 1mm; }
 .brand-logo { display: block; height: 6mm; width: auto; max-width: 100%; object-fit: contain; }
 .seller-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5mm; margin-bottom: 1mm; }
 .seller-name { width: 100%; font-size: 4mm; font-weight: 700; text-align: center; line-height: 1; overflow-wrap: anywhere; }
 .seller-phone { width: 100%; font-size: 3.5mm; font-weight: 600; text-align: center; line-height: 1; white-space: nowrap; }
-.qr-row { display: flex; align-items: center; justify-content: center; gap: 2mm; width: 100%; }
-.local-mont { max-width: calc(100% - 20mm); min-width: 0; font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; overflow-wrap: anywhere; }
+.qr-row { display: flex; align-items: center; justify-content: center; gap: 1.5mm; width: 100%; }
+.local-mont { min-width: 0; font-size: 10mm; font-weight: 800; line-height: 1; text-align: center; overflow-wrap: anywhere; }
 .qr { flex: 0 0 18mm; width: 18mm; height: 18mm; max-width: none; display: block; }
-.spacer { flex: 1; min-height: 0; }
-.footer { flex: 0 0 auto; width: 100%; }
 .spec-title { width: 100%; font-size: 5mm; font-weight: 800; line-height: 1.1; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.5mm; margin-bottom: 1mm; overflow-wrap: anywhere; }
 .adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 1mm; word-break: break-word; line-height: 1.1; }
 .size { width: 100%; font-size: 14mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 2mm; white-space: nowrap; }
