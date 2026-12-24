@@ -403,7 +403,7 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
     )}
 
     {/* Editor de Etiqueta do vendedor deste pedido */}
-    <LabelEditor seller={labelSeller} open={labelOpen} onOpenChange={setLabelOpen} />
+    <LabelEditor seller={labelSeller} order={order} open={labelOpen} onOpenChange={setLabelOpen} />
   </>
   );
 }

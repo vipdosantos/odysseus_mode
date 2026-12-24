@@ -46,23 +46,23 @@ export function getElementValues(order, item, idx, i, qty) {
 // One layout for the editor and the fixed-size print document.
 const LABEL_RULES = `
 .page { width: 100mm; height: 48mm; position: relative; overflow: hidden; background: #fff; }
-.label { width: 100mm; height: 48mm; position: relative; overflow: hidden; background: #fff; color: #000; font-family: Inter, Arial, Helvetica, sans-serif; line-height: 1.1; display: flex; flex-direction: column; padding: 1.5mm 2mm; }
-.top-section { order: 1; flex: 0 0 12mm; display: flex; align-items: center; justify-content: space-between; gap: 1.5mm; border-bottom: 0.3mm solid #000; transform: rotate(180deg); }
-.spacer { order: 2; flex: 1 1 auto; }
-.footer { order: 3; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
-.logo-section { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
-.brand-logo { display: block; height: 5mm; width: auto; max-width: 26mm; object-fit: contain; }
-.seller-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4mm; }
-.seller-name { font-size: 3.8mm; font-weight: 700; line-height: 1; text-align: center; overflow-wrap: anywhere; }
-.seller-phone { font-size: 3.2mm; font-weight: 600; line-height: 1; text-align: center; white-space: nowrap; }
-.qr-row { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 1.2mm; }
-.local-mont { font-size: 8mm; font-weight: 800; line-height: 1; text-align: center; }
-.qr { flex: 0 0 11mm; width: 11mm; height: 11mm; max-width: none; display: block; }
+.label { width: 100mm; height: 48mm; position: relative; overflow: hidden; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; line-height: 1.1; display: flex; flex-direction: column; padding: 1.5mm 4.5mm; }
+.top-section { position: relative; flex: 0 0 11.5mm; display: grid; grid-template-columns: 24mm minmax(0, 1fr) 24mm; align-items: center; border-bottom: 0.3mm solid #000; transform: rotate(180deg); }
+.spacer { flex: 1 1 auto; min-height: 0; }
+.footer { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
+.logo-section { display: flex; align-items: center; justify-content: flex-start; }
+.brand-logo { display: block; height: auto; width: 21mm; max-height: 6mm; object-fit: contain; filter: grayscale(1); }
+.seller-info { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4mm; }
+.seller-name { font-size: 4mm; font-weight: 700; line-height: 1; text-align: center; overflow-wrap: anywhere; }
+.seller-phone { font-size: 3.2mm; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
+.qr-row { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 1mm; padding-right: 3mm; }
+.local-mont { font-size: 8mm; font-weight: 800; line-height: 1; text-align: center; overflow-wrap: anywhere; }
+.qr { flex: 0 0 9mm; width: 9mm; height: 9mm; max-width: none; display: block; }
 .spec-title { width: 100%; font-size: 4.5mm; font-weight: 800; line-height: 1.05; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.4mm; margin-bottom: 0.6mm; overflow-wrap: anywhere; }
 .adicionais { width: 100%; font-size: 2.8mm; font-weight: 600; text-align: center; margin-bottom: 0.6mm; word-break: break-word; line-height: 1.05; }
 .size { width: 100%; font-size: 11mm; font-weight: 800; line-height: 1; text-align: center; margin-bottom: 1mm; white-space: nowrap; }
-.client { width: 100%; font-size: 3.8mm; font-weight: 600; line-height: 1.05; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.4mm; margin-bottom: 0.6mm; overflow-wrap: anywhere; }
-.qty-vigota { width: 100%; font-size: 3.8mm; font-weight: 700; line-height: 1.05; text-align: center; white-space: nowrap; }
+.client { width: 100%; font-size: 4mm; font-weight: 700; line-height: 1.05; text-align: center; border-bottom: 0.3mm solid #000; padding-bottom: 0.4mm; margin-bottom: 0.6mm; overflow-wrap: anywhere; }
+.qty-vigota { width: 100%; font-size: 4mm; font-weight: 700; line-height: 1.05; text-align: center; white-space: nowrap; }
 `;
 
 export const LABEL_CSS = `
@@ -77,7 +77,8 @@ ${LABEL_RULES}
 export const LABEL_CSS_SCOPED = `
 .lblpv, .lblpv * { box-sizing: border-box; margin: 0; padding: 0; }
 ${LABEL_RULES.replace(/(^|\n)(\.[^{]+)\{/g, '$1.lblpv $2{')}
-.lblpv [style*="cursor: move"]:hover { outline: 1px dashed #f59e0b; outline-offset: 2px; }
+.lblpv [data-key] { cursor: move; touch-action: none; }
+.lblpv [data-key]:hover { outline: 1px dashed hsl(var(--primary)); outline-offset: 2px; }
 `;
 
 // O cabeçalho é girado 180°, então o deslocamento é invertido para seguir o arrasto

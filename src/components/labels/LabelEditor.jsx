@@ -3,7 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Upload, Loader2, Check } from 'lucide-react';
-import { LABEL_CSS_SCOPED, getOffsets, getElementValues, offsetTranslate } from '@/lib/labelConfig';
+import { LABEL_CSS_SCOPED, getOffsets, getElementValues } from '@/lib/labelConfig';
+import LabelPreview from '@/components/labels/LabelPreview';
 import { LOGO_URL } from '@/components/layout/ModelajesLogo';
 
 const SAMPLE_ORDER = {
@@ -15,7 +16,7 @@ const SAMPLE_ORDER = {
 const SAMPLE_ITEM = { size: '3,00', truss_type: 'H8', local_montagem: '', adicionais: [] };
 const PX_PER_MM = 96 / 25.4;
 
-export default function LabelEditor({ seller, open, onOpenChange }) {
+export default function LabelEditor({ seller, order, open, onOpenChange }) {
   const [offsets, setOffsets] = useState(getOffsets(null));
   const [logoPreview, setLogoPreview] = useState('');
   const [saving, setSaving] = useState(false);
@@ -103,12 +104,9 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
 
   if (!seller) return null;
 
-  const values = getElementValues(SAMPLE_ORDER, SAMPLE_ITEM, 0, 0, 1);
-  const st = (k) => ({
-    transform: offsetTranslate(offsets, k),
-    cursor: 'move',
-    touchAction: 'none',
-  });
+  const previewOrder = order || { ...SAMPLE_ORDER, seller_name: seller.name, seller_phone: seller.phone || '' };
+  const previewItem = order?.items?.[0] || SAMPLE_ITEM;
+  const values = getElementValues(previewOrder, previewItem, 0, 0, previewItem.quantity || 1);
   const logo = logoPreview || LOGO_URL;
   const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=preview';
 
@@ -141,37 +139,11 @@ export default function LabelEditor({ seller, open, onOpenChange }) {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Arraste cada elemento para ajustar a posição. O layout padrão é o mesmo da etiqueta atual.
+            Arraste cada elemento para ajustar a posição. O padrão segue o layout anterior da imagem, em 10 × 4,8 cm.
           </p>
 
           <div className="rounded-lg border bg-muted/30 p-2 overflow-hidden flex justify-center">
-            <div className="lblpv">
-              <div className="page">
-                <div className="label">
-                  <div className="top-section">
-                    <div className="logo-section" style={st('logo')} onPointerDown={(e) => start(e, 'logo')}>
-                      <img src={logo} className="brand-logo" draggable={false} alt="" />
-                    </div>
-                    <div className="seller-info">
-                      <div className="seller-name" style={st('sellerName')} onPointerDown={(e) => start(e, 'sellerName')}>{values.sellerName}</div>
-                      <div className="seller-phone" style={st('sellerPhone')} onPointerDown={(e) => start(e, 'sellerPhone')}>{values.sellerPhone}</div>
-                    </div>
-                    <div className="qr-row">
-                      <span className="local-mont" style={st('local')} onPointerDown={(e) => start(e, 'local')}>{values.local}</span>
-                      <img src={qr} className="qr" style={st('qr')} onPointerDown={(e) => start(e, 'qr')} draggable={false} alt="" />
-                    </div>
-                  </div>
-                  <div className="spacer" />
-                  <div className="footer">
-                    <div className="spec-title" style={st('spec')} onPointerDown={(e) => start(e, 'spec')}>{values.spec}</div>
-                    <div className="adicionais" style={st('adicionais')} onPointerDown={(e) => start(e, 'adicionais')}>{values.adicionais}</div>
-                    <div className="size" style={st('size')} onPointerDown={(e) => start(e, 'size')}>{values.size}</div>
-                    <div className="client" style={st('client')} onPointerDown={(e) => start(e, 'client')}>{values.client}</div>
-                    <div className="qty-vigota" style={st('qty')} onPointerDown={(e) => start(e, 'qty')}>{values.qty}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <LabelPreview values={values} offsets={offsets} qrUrl={qr} logoUrl={logo} onDragStart={start} />
           </div>
 
           <div className="flex justify-between">
