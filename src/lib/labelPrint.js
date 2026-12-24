@@ -21,10 +21,12 @@ export async function printLabels(labelsHtml, css) {
     frame.remove();
     throw new Error('Não foi possível preparar a impressão das etiquetas.');
   }
+  const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
   doc.open();
   doc.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas de produção</title><style>${css}</style></head><body>${labelsHtml}</body></html>`);
   doc.close();
   try {
+    await loaded;
     await waitForAssets(doc);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     frame.contentWindow.focus();
