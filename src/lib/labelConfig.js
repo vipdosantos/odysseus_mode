@@ -1,5 +1,5 @@
 import { TRUSS_TYPE_LABEL, FERRO_LABEL } from '@/lib/trussTypes';
-import { printLabelsPdf } from '@/lib/labelPrintPdf';
+import { printLabels } from '@/lib/labelPrint';
 
 // Chaves dos elementos editáveis da etiqueta
 export const LABEL_KEYS = ['logo', 'sellerName', 'sellerPhone', 'qr', 'local', 'spec', 'adicionais', 'size', 'client', 'qty'];
@@ -117,7 +117,7 @@ export function renderLabelHtml(values, offsets, qrUrl, logoUrl) {
   </div></div>`;
 }
 
-// Fixed PDF pages do not inherit the application's A4 print rules or modal state.
-export function printLabelHtml(labelsHtml, printWindow) {
-  return printLabelsPdf(labelsHtml, LABEL_CSS_SCOPED, printWindow);
+// Each label is one 100 × 48 mm landscape page, with no application A4 rules.
+export function printLabelHtml(labelsHtml) {
+  return printLabels(labelsHtml, LABEL_CSS);
 }

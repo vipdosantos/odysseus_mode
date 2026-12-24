@@ -52,16 +52,6 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
       toast.error('Este pedido não possui unidades para imprimir.');
       return;
     }
-    // Open on the actual tap, before any request, to avoid blocked print windows.
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('Permita a abertura de janelas para imprimir as etiquetas.');
-      return;
-    }
-    printWindow.document.title = 'Preparando etiquetas';
-    const message = printWindow.document.createElement('p');
-    message.textContent = 'Preparando etiquetas de 10 × 4,8 cm. Aguarde o carregamento dos QR Codes…';
-    printWindow.document.body.appendChild(message);
     setPrintingLabels(true);
     try {
       const sellerRecord = await resolveSeller();
@@ -72,9 +62,8 @@ export default function OrderDetailDialog({ open, onOpenChange, order, onEdit, c
         logoUrl = signed_url;
       }
       const labels = await buildOrderLabelHtml(order, offsets, logoUrl);
-      await printLabelHtml(labels, printWindow);
+      await printLabelHtml(labels);
     } catch (error) {
-      printWindow.close();
       toast.error(error.message || 'Não foi possível preparar as etiquetas.');
     } finally {
       setPrintingLabels(false);
